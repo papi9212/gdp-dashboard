@@ -22,12 +22,16 @@ TAILLE = 640
 
 @st.cache_data(ttl=86400, show_spinner="Recherche du lieu…")
 def chercher_lieu(nom):
-    r = requests.get("https://nominatim.openstreetmap.org/search", timeout=10,
-                     params={"q": nom, "format": "json", "limit": 1, "countrycodes": "sn"},
-                     headers={"User-Agent": "these-esp-ucad-orpaillage/1.0"})
-    r.raise_for_status()
-    d = r.json()
-    return (float(d[0]["lat"]), float(d[0]["lon"]), d[0]["display_name"]) if d else None
+    # Villes et villages d'abord : sinon « Kédougou » donne le centre de la région
+    for filtre in ({"featureType": "city"}, {}):
+        r = requests.get("https://nominatim.openstreetmap.org/search", timeout=10,
+                         params={"q": nom, "format": "json", "limit": 1, "countrycodes": "sn", **filtre},
+                         headers={"User-Agent": "these-esp-ucad-orpaillage/1.0"})
+        r.raise_for_status()
+        d = r.json()
+        if d:
+            return float(d[0]["lat"]), float(d[0]["lon"]), d[0]["display_name"]
+    return None
 
 
 def detecter(image, seuil, iou_max=0.45):
