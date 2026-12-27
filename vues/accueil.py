@@ -31,4 +31,6 @@ with b:
     st.subheader("Ce qu'il faut savoir", anchor=False)
     st.markdown("- Les modèles ont appris sur peu d'images, surtout Dakar et Saint-Louis. Ailleurs, ils se trompent plus.\n"
                 "- Une carte n'est ni un cadastre, ni une preuve, ni un avis d'imposition.\n"
-                "- L'application n'enregistre pas vos images. N'envoyez pas de données fiscales nominatives.")
+                "- Seule la page « Signaler un site » enregistre une photo, après votre accord. Les autres outils ne gardent rien. "
+                "N'envoyez pas de données fiscales nominatives.")
+    st.page_link(P["signaler"], label="Signaler un site d'orpaillage", icon=":material/add_location_alt:")

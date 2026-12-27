@@ -18,3 +18,11 @@ Quatre prototypes Streamlit :
 Lancer sur un ordinateur : `pip install -r requirements.txt`, puis `streamlit run avancee_mer.py`.
 
 Modèle d'orpaillage : code d'entraînement [YOLOv9](https://github.com/WongKinYiu/yolov9), sous licence GPL-3.0.
+
+## Signalements
+
+Pages `vues/signaler.py` et `vues/agent.py`, base dans `base.py`. Réglages à mettre dans les secrets de Streamlit, jamais dans le code :
+
+- `MOT_DE_PASSE_AGENT` : ouvre l'espace agent (fermé sans lui).
+- `DATABASE_URL` : base PostgreSQL permanente. Sans elle, la base est temporaire et s'efface au redémarrage.
+- `DESTINATAIRE` : nom de l'organisme qui reçoit vraiment les signalements. Sans lui, la page publique affiche « Version de démonstration ».

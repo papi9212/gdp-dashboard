@@ -8,11 +8,13 @@ P = {n: st.Page(f"vues/{n}.py", title=t, icon=i, default=n == "accueil") for n, 
     ("maisons", "Maisons et impôt foncier", ":material/holiday_village:"),
     ("mer", "Avancée de la mer", ":material/waves:"),
     ("orpaillage_vue", "Orpaillage", ":material/landscape:"),
+    ("signaler", "Signaler un site", ":material/add_location_alt:"),
+    ("agent", "Espace agent", ":material/lock:"),
     ("sol", "Occupation du sol", ":material/science:"))}
 st.session_state.pages = P
 
 page = st.navigation({"": [P["accueil"]], "Applications": [P["maisons"], P["mer"], P["orpaillage_vue"]],
-                      "Expérimental": [P["sol"]]})
+                      "Signalements": [P["signaler"], P["agent"]], "Expérimental": [P["sol"]]})
 with st.sidebar:
     st.caption("Thèse de doctorat d'Ibrahima Diagne, École Supérieure Polytechnique, Université Cheikh Anta Diop, Dakar.")
     st.caption("Prototype de recherche : chaque résultat doit être vérifié par une personne.")
