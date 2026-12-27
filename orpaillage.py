@@ -16,7 +16,7 @@ st.caption("Modèle YOLOv9 (GELAN-C). En validation, il trouve environ 4 indices
            "ne prouve pas l'absence d'orpaillage, et chaque détection doit être vérifiée. "
            "Rien n'est transmis aux autorités : vous téléchargez vous-même le résultat.")
 
-CLASSES = ["contexte", "contexte_UAV_Satellite", "materiel"]
+CLASSES = ["Site (vu du sol)", "Site (vu du ciel)", "Matériel"]
 TAILLE = 640
 
 
@@ -108,7 +108,12 @@ if fichier:
     trait = max(2, max(image.shape) // 300)
     for n, s, q in trouves:
         dessin.rectangle(q, outline=(255, 0, 0), width=trait)
-        dessin.text((q[0] + trait + 2, q[1] + trait + 2), f"{n} {s:.2f}", fill=(255, 0, 0), font_size=max(12, max(image.shape) // 45))
+        # La police intégrée n'a pas les lettres accentuées
+        texte, taille = f"{n} {s:.2f}".replace("é", "e"), max(13, max(image.shape) // 40)
+        x, y = q[0], max(0, q[1] - taille - 6)
+        x = max(0, min(x, rendu.width - int(dessin.textlength(texte, font_size=taille)) - 8))
+        dessin.rectangle(dessin.textbbox((x + 4, y + 2), texte, font_size=taille), fill=(255, 0, 0), outline=(255, 0, 0), width=4)
+        dessin.text((x + 4, y + 2), texte, fill=(255, 255, 255), font_size=taille)
     st.image(rendu, f"{len(trouves)} indice(s) détecté(s)")
     if trouves:
         if not pos:

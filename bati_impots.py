@@ -2,7 +2,8 @@ import numpy as np
 import streamlit as st
 from PIL import Image, ImageDraw
 
-from outils import charger_modele, colorer, comparer, legende, lire_image, png, segmenter
+from outils import (charger_modele, coins_du_fichier, colorer, comparer, geotiff, largeur_metres, legende, lire_image, png,
+                    segmenter)
 
 st.set_page_config(page_title="Bâti et impôt foncier", page_icon="🏠", layout="wide")
 st.title("Maisons, terrains non bâtis et impôt foncier")
@@ -48,6 +49,7 @@ onglet1, onglet2, onglet3 = st.tabs(["Repérer le bâti", "Comparer deux dates",
 with onglet1:
     fichier = st.file_uploader("Image de drone ou de satellite", ["tif", "tiff", "png", "jpg", "jpeg"])
     if fichier:
+        coins = coins_du_fichier(fichier)
         image = lire_image(fichier)
         h, w = image.shape[:2]
         classes = _segmenter(image)
@@ -72,7 +74,8 @@ with onglet1:
             b.image(vues[1], "Bâti et non bâti")
             legende(NOMS, COULEURS)
             part = float((classes[y0:y1, x0:x1] == 0).mean())
-            largeur = st.number_input("Largeur réelle de toute l'image, en mètres (facultatif)", 0.0, 50000.0, 0.0,
+            largeur = st.number_input("Largeur réelle de toute l'image, en mètres (facultatif)", 0.0, 50000.0,
+                                      min(50000.0, round(largeur_metres(coins), 1)) if coins else 0.0,
                                       help="Sur Google Earth, utilisez la barre d'échelle ou l'outil règle.")
             c = st.columns(3)
             c[0].metric("Part bâtie du terrain", f"{part * 100:.0f} %")
@@ -81,7 +84,10 @@ with onglet1:
                 c[1].metric("Surface du terrain", f"{s:,.0f} m²".replace(",", " "))
                 c[2].metric("Surface bâtie au sol", f"{s * part:,.0f} m²".replace(",", " "))
             st.caption("La mesure suit le cadre, pas les limites du cadastre. Vérifiez le résultat à l'œil.")
-            st.download_button("Télécharger la carte (PNG)", png(rendu), "bati.png", "image/png")
+            a, b = st.columns(2)
+            a.download_button("Télécharger la carte (PNG)", png(rendu), "bati.png", "image/png")
+            if coins:
+                b.download_button("Télécharger le GeoTIFF", geotiff(rendu, coins), "bati.tif", "image/tiff")
 
 with onglet2:
     comparer(["Image la plus ancienne", "Image la plus récente"], _segmenter, NOMS, COULEURS, "bati")

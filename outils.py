@@ -6,12 +6,13 @@ import numpy as np
 import onnxruntime as ort
 import rasterio
 import streamlit as st
-from PIL import Image
+from PIL import Image, ImageOps
 from rasterio.control import GroundControlPoint
 from rasterio.transform import from_gcps
+from rasterio.warp import transform as transformer
 
 MODELES = Path(__file__).parent / "modeles"
-COTE_MAX = 3000  # au-delà, l'image est réduite (mémoire de l'hébergement gratuit)
+COTE_MAX = 2000  # au-delà, l'image est réduite (mémoire de l'hébergement gratuit)
 Image.MAX_IMAGE_PIXELS = 120_000_000
 
 
@@ -20,17 +21,59 @@ def charger_modele(nom):
     return ort.InferenceSession(str(MODELES / nom), providers=["CPUExecutionProvider"])
 
 
+def _lire_geotiff(fichier):
+    """GeoTIFF 16 bits, flottant ou multibande : 3 premières bandes, contraste ramené sur 8 bits."""
+    with rasterio.MemoryFile(fichier.getvalue()) as mem, mem.open() as src:
+        k = min(1, COTE_MAX / max(src.width, src.height))
+        bandes = [1, 2, 3] if src.count >= 3 else [1, 1, 1]
+        x = src.read(bandes, out_shape=(3, max(1, round(src.height * k)), max(1, round(src.width * k))), masked=True)
+        x = x.astype("float32").filled(np.nan)
+    if np.isnan(x).all():
+        raise ValueError("image vide")
+    bas, haut = np.nanpercentile(x, 1), np.nanpercentile(x, 99)
+    x = np.clip((x - bas) / max(haut - bas, 1e-6), 0, 1) * 255
+    return np.nan_to_num(x).astype("uint8").transpose(1, 2, 0)
+
+
 def lire_image(fichier):
-    """Ouvre l'image en RGB (gris, RGBA et palettes compris)."""
+    """Ouvre l'image en RGB (gris, transparence, 16 bits et multibande compris)."""
     try:
-        img = Image.open(fichier).convert("RGB")
+        img = Image.open(fichier)
+        if img.mode.startswith(("I", "F")):
+            raise ValueError("pas en 8 bits")
+        img = ImageOps.exif_transpose(img).convert("RGB")
+        if max(img.size) > COTE_MAX:
+            img.thumbnail((COTE_MAX, COTE_MAX))
+            st.info(f"Image réduite à {img.width} × {img.height} pixels pour aller plus vite.")
+        return np.array(img)
     except Exception:
-        st.error("Impossible de lire cette image. Essayez un fichier JPG, PNG ou TIFF 8 bits.")
-        st.stop()
-    if max(img.size) > COTE_MAX:
-        img.thumbnail((COTE_MAX, COTE_MAX))
-        st.info(f"Image réduite à {img.width} × {img.height} pixels.")
-    return np.array(img)
+        try:
+            return _lire_geotiff(fichier)
+        except Exception:
+            st.error("Impossible de lire cette image. Essayez un fichier JPG, PNG ou TIFF.")
+            st.stop()
+
+
+def coins_du_fichier(fichier):
+    """Coins (latitude, longitude) déjà enregistrés dans un GeoTIFF, sinon None."""
+    if not fichier.name.lower().endswith((".tif", ".tiff")):
+        return None
+    try:
+        with rasterio.MemoryFile(fichier.getvalue()) as mem, mem.open() as src:
+            if not src.crs or src.transform.is_identity:
+                return None
+            pts = [src.transform * p for p in ((0, 0), (src.width, 0), (0, src.height), (src.width, src.height))]
+            lon, lat = transformer(src.crs, "EPSG:4326", [p[0] for p in pts], [p[1] for p in pts])
+            return list(zip(lat, lon))
+    except Exception:
+        return None
+
+
+def largeur_metres(coins):
+    """Longueur du bord supérieur de l'image."""
+    (a, b), (c, d) = coins[0], coins[1]
+    m = 111_320
+    return float(np.hypot((c - a) * m, (d - b) * m * np.cos(np.radians(a))))
 
 
 def segmenter(session, image, taille, pas, lot=8):
@@ -113,6 +156,7 @@ def comparer(titres, segmenteur, noms, couleurs, cle):
     if not (f1 and f2):
         st.info("Ajoutez deux images de la même zone, prises à deux dates.")
         return
+    coins = coins or coins_du_fichier(f2)
     i1, i2 = lire_image(f1), lire_image(f2)
     if i1.shape != i2.shape:
         r1, r2 = i1.shape[1] / i1.shape[0], i2.shape[1] / i2.shape[0]
