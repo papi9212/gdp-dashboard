@@ -1,4 +1,4 @@
-"""Base de données des signalements.
+"""Base de données des signalements, des comptes et des interventions.
 
 DATABASE_URL (PostgreSQL) dans les secrets de Streamlit : les signalements sont conservés.
 Sans elle : base temporaire de démonstration, effacée à chaque redémarrage.
@@ -25,10 +25,28 @@ SIG = sa.Table(
     sa.Column("lat", sa.Float, nullable=False), sa.Column("lon", sa.Float, nullable=False), sa.Column("lieu", sa.String(200)),
     sa.Column("nature", sa.String(80)), sa.Column("description", sa.Text), sa.Column("indices", sa.Text),
     sa.Column("photo", sa.LargeBinary, nullable=False), sa.Column("photo_annotee", sa.LargeBinary),
-    sa.Column("statut", sa.String(30), nullable=False), sa.Column("fictif", sa.Boolean, nullable=False))
+    sa.Column("statut", sa.String(30), nullable=False), sa.Column("fictif", sa.Boolean, nullable=False), sa.Column("brigade", sa.String(60)))
 JOURNAL = sa.Table(
     "journal", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("code", sa.String(12), nullable=False),
-    sa.Column("quand", sa.DateTime, nullable=False), sa.Column("statut", sa.String(30)), sa.Column("note", sa.Text))
+    sa.Column("quand", sa.DateTime, nullable=False), sa.Column("statut", sa.String(30)), sa.Column("note", sa.Text),
+    sa.Column("auteur", sa.String(40)))
+AGENTS = sa.Table(
+    "agents", _meta, sa.Column("id", sa.String(40), primary_key=True), sa.Column("nom", sa.String(80), nullable=False),
+    sa.Column("role", sa.String(20), nullable=False), sa.Column("brigade", sa.String(60)), sa.Column("empreinte", sa.String(200), nullable=False),
+    sa.Column("actif", sa.Boolean, nullable=False), sa.Column("provisoire", sa.Boolean, nullable=False), sa.Column("vu", sa.DateTime))
+INTER = sa.Table(
+    "interventions", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("code", sa.String(12), nullable=False),
+    sa.Column("quand", sa.DateTime, nullable=False), sa.Column("auteur", sa.String(40), nullable=False), sa.Column("texte", sa.Text),
+    sa.Column("surface", sa.Float))
+PHOTOS = sa.Table(
+    "photos_terrain", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    sa.Column("intervention", sa.Integer, nullable=False), sa.Column("code", sa.String(12), nullable=False), sa.Column("photo", sa.LargeBinary, nullable=False))
+RAPPORTS = sa.Table(
+    "rapports", _meta, sa.Column("code", sa.String(12), primary_key=True), sa.Column("type", sa.String(20), primary_key=True),
+    sa.Column("texte", sa.Text), sa.Column("auteur", sa.String(40)), sa.Column("quand", sa.DateTime))
+ACCES = sa.Table(
+    "acces", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("quand", sa.DateTime, nullable=False),
+    sa.Column("agent", sa.String(40), nullable=False), sa.Column("action", sa.String(200), nullable=False))
 
 
 def secret(nom):
@@ -55,6 +73,10 @@ def _moteur(url):
     else:
         m = sa.create_engine("sqlite:///" + str(Path(tempfile.gettempdir()) / "signalements_demo.db"))
     _meta.create_all(m)
+    with m.begin() as c:  # colonnes ajoutées depuis la première version
+        for t, col in (("signalements", "brigade VARCHAR(60)"), ("journal", "auteur VARCHAR(40)")):
+            if col.split()[0] not in {x["name"] for x in sa.inspect(c).get_columns(t)}:
+                c.execute(sa.text(f"ALTER TABLE {t} ADD COLUMN {col}"))
     return m
 
 
@@ -103,34 +125,167 @@ def suivre(code):
         return c.scalar(sa.select(SIG.c.statut).where(SIG.c.code == code.strip().upper()))
 
 
-def changer(code, statut, note):
+def _noter(c, code, statut, note, auteur):
+    c.execute(JOURNAL.insert().values(code=code, quand=_maintenant(), statut=statut, note=(note or "")[:1000], auteur=auteur))
+
+
+def changer(code, statut, note, auteur):
     with moteur().begin() as c:
         c.execute(SIG.update().where(SIG.c.code == code).values(statut=statut))
-        c.execute(JOURNAL.insert().values(code=code, quand=_maintenant(), statut=statut, note=(note or "")[:1000]))
+        _noter(c, code, statut, note, auteur)
 
 
-def supprimer(code):
+def confier(code, brigade, auteur):
     with moteur().begin() as c:
-        c.execute(JOURNAL.delete().where(JOURNAL.c.code == code))
-        c.execute(SIG.delete().where(SIG.c.code == code))
+        c.execute(SIG.update().where(SIG.c.code == code).values(brigade=brigade))
+        _noter(c, code, c.scalar(sa.select(SIG.c.statut).where(SIG.c.code == code)),
+               f"Dossier confié à la brigade {brigade}" if brigade else "Dossier retiré à la brigade", auteur)
+
+
+def intervenir(code, texte, surface, images, auteur):
+    """Compte rendu d'une visite : commentaire, surface estimée (ha) et photos."""
+    with moteur().begin() as c:
+        n = c.execute(INTER.insert().values(code=code, quand=_maintenant(), auteur=auteur, texte=(texte or "")[:2000], surface=surface)).inserted_primary_key[0]
+        for im in images:
+            c.execute(PHOTOS.insert().values(intervention=n, code=code, photo=im))
+        _noter(c, code, c.scalar(sa.select(SIG.c.statut).where(SIG.c.code == code)), f"Intervention ajoutée ({len(images)} photo(s))", auteur)
+
+
+def interventions(code):
+    with moteur().connect() as c:
+        r = [dict(l._mapping) | {"photos": []} for l in c.execute(sa.select(INTER).where(INTER.c.code == code).order_by(INTER.c.quand.desc()))]
+        d = {x["id"]: x for x in r}
+        for l in c.execute(sa.select(PHOTOS.c.intervention, PHOTOS.c.photo).where(PHOTOS.c.code == code).order_by(PHOTOS.c.id)):
+            if l.intervention in d:
+                d[l.intervention]["photos"].append(l.photo)
+        return r
+
+
+def ecrire_rapport(code, genre, texte, auteur):
+    v = dict(texte=texte[:5000], auteur=auteur, quand=_maintenant())
+    with moteur().begin() as c:
+        if not c.execute(RAPPORTS.update().where(RAPPORTS.c.code == code, RAPPORTS.c.type == genre).values(**v)).rowcount:
+            c.execute(RAPPORTS.insert().values(code=code, type=genre, **v))
+        _noter(c, code, c.scalar(sa.select(SIG.c.statut).where(SIG.c.code == code)), f"Rapport {genre} enregistré", auteur)
+
+
+def rapports(code):
+    with moteur().connect() as c:
+        return {l.type: dict(l._mapping) for l in c.execute(sa.select(RAPPORTS).where(RAPPORTS.c.code == code))}
+
+
+def supprimer(code, auteur):
+    with moteur().begin() as c:
+        for t in (JOURNAL, PHOTOS, INTER, RAPPORTS, SIG):
+            c.execute(t.delete().where(t.c.code == code))
+        c.execute(ACCES.insert().values(quand=_maintenant(), agent=auteur, action=f"Dossier {code} supprimé"))
+
+
+# ---------- Comptes ----------
+ROLES = {"admin": "Administrateur", "ministere": "Ministère", "brigade": "Brigade d'intervention"}
+ADMIN = "admin"  # compte de départ, ouvert par le secret MOT_DE_PASSE_AGENT
+
+
+def empreinte(mdp):
+    sel = secrets.token_bytes(16)
+    return sel.hex() + "$" + hashlib.scrypt(mdp.encode(), salt=sel, n=2**14, r=8, p=1).hex()
+
+
+def _correct(mdp, e):
+    sel, h = e.split("$")
+    return hmac.compare_digest(hashlib.scrypt(mdp.encode(), salt=bytes.fromhex(sel), n=2**14, r=8, p=1).hex(), h)
+
+
+def verifier(compte, mdp):
+    return _correct(mdp, compte["empreinte"])
+
+
+def provisoire():
+    """Mot de passe provisoire, facile à recopier."""
+    return "-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(4)) for _ in range(3))
+
+
+def tracer(agent, action):
+    with moteur().begin() as c:
+        c.execute(ACCES.insert().values(quand=_maintenant(), agent=agent, action=action[:200]))
+
+
+def acces(n=100):
+    with moteur().connect() as c:
+        return [dict(l._mapping) for l in c.execute(sa.select(ACCES).order_by(ACCES.c.id.desc()).limit(n))]
+
+
+def agent(ident):
+    """Compte actif, ou None. Relu à chaque page : un compte désactivé perd l'accès tout de suite."""
+    if ident == ADMIN:
+        s = secret("MOT_DE_PASSE_AGENT")
+        return {"id": ADMIN, "nom": "Administrateur", "role": "admin", "brigade": None, "provisoire": False, "actif": True,
+                "jeton": hashlib.sha256(s.encode()).hexdigest()} if s else None
+    with moteur().connect() as c:
+        l = c.execute(sa.select(AGENTS).where(AGENTS.c.id == ident, AGENTS.c.actif)).first()
+    return dict(l._mapping) | {"jeton": l.empreinte} if l else None
+
+
+def agents():
+    with moteur().connect() as c:
+        return [dict(l._mapping) for l in c.execute(sa.select(AGENTS).order_by(AGENTS.c.id))]
+
+
+def brigades():
+    return sorted({a["brigade"] for a in agents() if a["brigade"]})
+
+
+def creer_agent(ident, nom, role, brigade, par):
+    """Crée un compte et renvoie son mot de passe provisoire, ou None si l'identifiant existe déjà."""
+    if ident == ADMIN:
+        return None
+    mdp = provisoire()
+    try:
+        with moteur().begin() as c:
+            c.execute(AGENTS.insert().values(id=ident, nom=nom[:80], role=role, brigade=brigade, empreinte=empreinte(mdp), actif=True, provisoire=True))
+    except sa.exc.IntegrityError:
+        return None
+    tracer(par, f"Compte {ident} créé ({ROLES[role]})")
+    return mdp
+
+
+def modifier_agent(ident, par, action, **valeurs):
+    with moteur().begin() as c:
+        c.execute(AGENTS.update().where(AGENTS.c.id == ident).values(**valeurs))
+    tracer(par, action)
 
 
 @st.cache_resource(show_spinner=False)
 def _essais():
-    return {"n": 0, "bloque": 0.0}
+    return {}
 
 
-def verifier_mot_de_passe(saisi):
-    """'ok', 'faux' ou 'bloque' (cinq erreurs : attente de cinq minutes pour tout le monde)."""
-    e = _essais()
-    if time.time() < e["bloque"]:
-        return "bloque"
-    h = lambda x: hashlib.sha256(x.encode()).digest()
-    if hmac.compare_digest(h(saisi), h(secret("MOT_DE_PASSE_AGENT"))):
-        e["n"] = 0
-        return "ok"
-    e["n"] += 1
-    if e["n"] >= 5:
-        e.update(n=0, bloque=time.time() + 300)
-        return "bloque"
-    return "faux"
+_LEURRE = empreinte(secrets.token_hex(8))
+
+
+def connecter(ident, mdp):
+    """(compte, 'ok'), (None, 'faux') ou (None, 'bloque') : cinq erreurs sur un identifiant le bloquent cinq minutes."""
+    essais, ident = _essais(), ident.strip().lower()[:40]
+    n, fin = essais.get(ident, (0, 0))
+    if time.time() < fin:
+        return None, "bloque"
+    a = agent(ident)
+    if ident == ADMIN and a:
+        ok = hmac.compare_digest(hashlib.sha256(mdp.encode()).hexdigest(), a["jeton"])
+    else:
+        ok = _correct(mdp, a["empreinte"] if a else _LEURRE) and a is not None
+    if ok:
+        essais.pop(ident, None)
+        tracer(ident, "Connexion")
+        if ident != ADMIN:
+            with moteur().begin() as c:
+                c.execute(AGENTS.update().where(AGENTS.c.id == ident).values(vu=_maintenant()))
+        return a, "ok"
+    if len(essais) > 2000:
+        essais.clear()
+    essais[ident] = (0, time.time() + 300) if n + 1 >= 5 else (n + 1, 0)
+    if n + 1 >= 5:
+        if a:
+            tracer(ident, "Compte bloqué cinq minutes après cinq erreurs")
+        return None, "bloque"
+    return None, "faux"

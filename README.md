@@ -23,6 +23,18 @@ Modèle d'orpaillage : code d'entraînement [YOLOv9](https://github.com/WongKinY
 
 Pages `vues/signaler.py` et `vues/agent.py`, base dans `base.py`. Réglages à mettre dans les secrets de Streamlit, jamais dans le code :
 
-- `MOT_DE_PASSE_AGENT` : ouvre l'espace agent (fermé sans lui).
+- `MOT_DE_PASSE_AGENT` : mot de passe du compte `admin`, qui crée les comptes des agents. Sans lui, l'espace agent est fermé.
 - `DATABASE_URL` : base PostgreSQL permanente. Sans elle, la base est temporaire et s'efface au redémarrage.
 - `DESTINATAIRE` : nom de l'organisme qui reçoit vraiment les signalements. Sans lui, la page publique affiche « Version de démonstration ».
+
+### Comptes
+
+| Accès | Peut faire |
+|---|---|
+| Administrateur (`admin`) | Créer, désactiver et réinitialiser les comptes, voir l'activité, supprimer un dossier |
+| Ministère | Voir tous les sites, les confier à une brigade, clore un dossier, écrire le rapport du ministère |
+| Brigade | Voir seulement les sites de sa brigade, ajouter interventions, photos et surfaces, écrire le rapport de la brigade |
+
+Organisation inspirée de l'outil de Pixstart pour la Côte d'Ivoire (accès ministère et accès brigade). Le code est original.
+Mots de passe hachés avec scrypt ; mot de passe provisoire à changer à la première connexion ; blocage de cinq minutes après cinq erreurs.
+Fichiers : `base.py` (données et comptes), `comptes.py`, `sites.py`, `vues/agent.py`.

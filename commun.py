@@ -111,6 +111,15 @@ def deux_images(f1, f2):
     return i1, i2
 
 
+def jpeg(image, cote=1600):
+    """Nouvelle image sans données cachées (ni GPS, ni appareil, ni date)."""
+    im = Image.fromarray(image)
+    im.thumbnail((cote, cote))
+    t = io.BytesIO()
+    im.save(t, "JPEG", quality=85)
+    return t.getvalue()
+
+
 def _jpg(image):
     im = Image.fromarray(image)
     im.thumbnail((1400, 1400))
@@ -155,8 +164,8 @@ def pourcent(x):
     return f"{x * 100:.1f}".replace(".", ",") + " %"
 
 
-def rapport(nom_fichier, titre_rapport, images, chiffres, limites, cle):
-    """Bouton de téléchargement d'un rapport PDF d'une page."""
+def rapport(nom_fichier, titre_rapport, images, chiffres, limites, cle, textes=()):
+    """Bouton de téléchargement d'un rapport PDF : une page, ou plus s'il y a des textes longs."""
     def t(x):
         for a, b in (("’", "'"), ("…", "..."), ("–", "-"), ("—", "-"), ("→", "->"), ("œ", "oe"), ("\u202f", " "), ("\xa0", " ")):
             x = str(x).replace(a, b)
@@ -194,6 +203,13 @@ def rapport(nom_fichier, titre_rapport, images, chiffres, limites, cle):
         p.set_font("helvetica", "B", 10)
         p.cell(65, 7, t(b)[:36], border="B", align="R", new_x="LMARGIN", new_y="NEXT")
     p.ln(4)
+    p.set_auto_page_break(bool(textes), 14)
+    for a, b in textes:
+        p.set_font("helvetica", "B", 10)
+        p.cell(180, 6, t(a), new_x="LMARGIN", new_y="NEXT")
+        p.set_font("helvetica", "", 9)
+        p.multi_cell(180, 4.6, t(b), new_x="LMARGIN", new_y="NEXT")
+        p.ln(3)
     p.set_font("helvetica", "B", 10)
     p.cell(180, 6, t("À vérifier avant toute décision"), new_x="LMARGIN", new_y="NEXT")
     p.set_font("helvetica", "", 9)

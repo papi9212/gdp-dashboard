@@ -1,5 +1,3 @@
-import io
-
 import cv2
 import folium
 import numpy as np
@@ -11,21 +9,12 @@ from streamlit_geolocation import streamlit_geolocation
 from streamlit_image_coordinates import streamlit_image_coordinates
 
 import base
-from commun import FORMATS, coins_du_fichier, lire_image, titre
+from commun import FORMATS, coins_du_fichier, jpeg, lire_image, titre
 from detection import chercher_lieu, dessiner, detecter, gps_photo
 from outils import position
 
 NATURES = ["Puits ou trous", "Machines ou matériel", "Pollution de l'eau", "Arbres coupés", "Autre"]
 S = st.session_state
-
-
-def jpeg(image, cote=1600):
-    """Nouvelle image sans données cachées (ni GPS, ni appareil, ni date)."""
-    im = Image.fromarray(image)
-    im.thumbnail((cote, cote))
-    t = io.BytesIO()
-    im.save(t, "JPEG", quality=85)
-    return t.getvalue()
 
 
 def flouter(image, zones):
