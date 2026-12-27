@@ -1,6 +1,6 @@
 streamlit>=1.40
 numpy
-pillow
+pillow>=10.1
 onnxruntime
 rasterio
 folium
