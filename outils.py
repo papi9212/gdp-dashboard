@@ -1,4 +1,5 @@
 """Fonctions communes aux trois applications."""
+import csv
 import io
 from pathlib import Path
 
@@ -6,10 +7,11 @@ import numpy as np
 import onnxruntime as ort
 import rasterio
 import streamlit as st
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 from rasterio.control import GroundControlPoint
 from rasterio.transform import from_gcps
 from rasterio.warp import transform as transformer
+from scipy import ndimage
 
 MODELES = Path(__file__).parent / "modeles"
 COTE_MAX = 2000  # au-delà, l'image est réduite (mémoire de l'hébergement gratuit)
@@ -146,7 +148,80 @@ def geotiff(image, coins):
         return mem.read()
 
 
-def comparer(titres, segmenteur, noms, couleurs, cle):
+def position(coins, x, y, w, h):
+    """Latitude et longitude d'un pixel, par interpolation entre les quatre coins."""
+    c = np.array(coins)
+    u, v = x / w, y / h
+    lat, lon = (1 - v) * ((1 - u) * c[0] + u * c[1]) + v * ((1 - u) * c[2] + u * c[3])
+    return float(lat), float(lon)
+
+
+def surface_pixel(coins, w, h):
+    """Surface d'un pixel, en m²."""
+    return largeur_metres(coins) * largeur_metres([coins[0], coins[2]]) / (w * h)
+
+
+def fichier_csv(lignes):
+    t = io.StringIO()
+    e = csv.DictWriter(t, lignes[0].keys())
+    e.writeheader()
+    e.writerows(lignes)
+    return t.getvalue().encode("utf-8-sig")
+
+
+def zones_changees(s1, s2, minimum):
+    """Groupes de pixels voisins qui changent de la même façon (bâti = 0, non bâti = 1)."""
+    zones = []
+    for avant, apres, nom in ((1, 0, "Construction possible"), (0, 1, "Démolition possible")):
+        m = ndimage.binary_opening((s1 == avant) & (s2 == apres), iterations=2)
+        num, n = ndimage.label(m)
+        if not n:
+            continue
+        tailles = np.bincount(num.ravel())
+        for i in np.flatnonzero(tailles >= minimum):
+            if i:
+                y, x = _centre(num, i)
+                zones.append((int(tailles[i]), nom, avant, apres, x, y))
+    return sorted(zones, reverse=True)
+
+
+def _centre(num, i):
+    b = ndimage.find_objects(num, max_label=i)[i - 1]
+    y, x = ndimage.center_of_mass(num[b] == i)
+    return y + b[0].start, x + b[1].start
+
+
+def liste_terrains(s1, s2, image, coins, noms, cle):
+    """Liste des terrains à vérifier : position, statut à chaque date et changement."""
+    h, w = s1.shape
+    st.subheader("Terrains à vérifier")
+    mini = st.slider("Ignorer les zones plus petites que (% de l'image)", 0.02, 2.0, 0.1, 0.02, key=cle + "_mini")
+    zones = zones_changees(s1, s2, mini / 100 * h * w)
+    if not zones:
+        st.info("Aucune zone de cette taille n'a changé.")
+        return
+    aire = surface_pixel(coins, w, h) if coins else None
+    im = Image.fromarray(image)
+    d = ImageDraw.Draw(im)
+    taille = max(14, w // 60)
+    lignes = []
+    for k, (n, nom, avant, apres, x, y) in enumerate(zones[:200], 1):
+        d.ellipse([x - taille, y - taille, x + taille, y + taille], fill=(214, 40, 40) if apres == 0 else (30, 90, 200))
+        d.text((x, y), str(k), fill="white", anchor="mm", font_size=taille)
+        lat, lon = position(coins, x, y, w, h) if coins else ("", "")
+        lignes.append({"N°": k, "Latitude": round(lat, 6) if coins else "", "Longitude": round(lon, 6) if coins else "",
+                       "Statut avant": noms[avant], "Statut après": noms[apres], "Changement": nom,
+                       "Surface (m²)": round(n * aire) if coins else "", "Part de l'image (%)": round(n / (h * w) * 100, 2)})
+    st.image(im, f"{len(lignes)} zone(s) : rouge = construction possible, bleu = démolition possible")
+    if not coins:
+        st.warning("Remplissez « Géoréférencement » pour obtenir la latitude, la longitude et la surface de chaque zone.")
+    st.dataframe([{a: str(b) for a, b in l.items()} for l in lignes], hide_index=True)
+    st.caption("Une zone n'est pas une parcelle du cadastre. La position vient des coins de l'image : elle est approchée. "
+               "Chaque ligne doit être vérifiée sur place ou dans le plan cadastral avant toute décision fiscale.")
+    st.download_button("Télécharger la liste (CSV)", fichier_csv(lignes), "terrains_a_verifier.csv", "text/csv")
+
+
+def comparer(titres, segmenteur, noms, couleurs, cle, terrains=False):
     """Page commune : segmenter deux dates et montrer les changements."""
     a, b = st.columns(2)
     f1 = a.file_uploader(titres[0], ["tif", "tiff", "png", "jpg", "jpeg"], key=cle + "1")
@@ -177,7 +252,9 @@ def comparer(titres, segmenteur, noms, couleurs, cle):
     carte[diff] = c2[diff]
     st.subheader(f"Pixels qui changent de classe : {diff.mean() * 100:.1f} %")
     st.image(carte, "Changements, dans la couleur de la nouvelle classe")
+    hectares = surface_pixel(coins, s1.shape[1], s1.shape[0]) * s1.size / 10_000 if coins else None
     lignes = [{"De": noms[i], "Vers": noms[j], "Part de l'image (%)": round(float(((s1 == i) & (s2 == j)).mean() * 100), 2)}
+              | ({"Surface (ha)": round(float(((s1 == i) & (s2 == j)).mean() * hectares), 2)} if coins else {})
               for i in range(len(noms)) for j in range(len(noms)) if i != j and ((s1 == i) & (s2 == j)).any()]
     st.dataframe(sorted(lignes, key=lambda x: -x["Part de l'image (%)"]), hide_index=True)
     st.caption("Une partie des changements peut venir d'erreurs du modèle ou d'un décalage entre les images.")
@@ -185,3 +262,7 @@ def comparer(titres, segmenteur, noms, couleurs, cle):
     a.download_button("Télécharger les changements (PNG)", png(carte), "changements.png", "image/png")
     if coins:
         b.download_button("Télécharger le GeoTIFF", geotiff(carte, coins), "changements.tif", "image/tiff")
+    a.download_button("Première date segmentée (PNG)", png(c1), "date_1_segmentee.png", "image/png")
+    b.download_button("Deuxième date segmentée (PNG)", png(c2), "date_2_segmentee.png", "image/png")
+    if terrains:
+        liste_terrains(s1, s2, i2, coins, noms, cle)

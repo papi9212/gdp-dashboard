@@ -90,7 +90,7 @@ with onglet1:
                 b.download_button("Télécharger le GeoTIFF", geotiff(rendu, coins), "bati.tif", "image/tiff")
 
 with onglet2:
-    comparer(["Image la plus ancienne", "Image la plus récente"], _segmenter, NOMS, COULEURS, "bati")
+    comparer(["Image la plus ancienne", "Image la plus récente"], _segmenter, NOMS, COULEURS, "bati", terrains=True)
 
 with onglet3:
     st.write("Le modèle voit si un terrain est bâti, mais il ne connaît pas sa valeur : c'est à vous de la saisir.")
