@@ -20,7 +20,11 @@ Image.MAX_IMAGE_PIXELS = 120_000_000
 
 @st.cache_resource(max_entries=1)
 def charger_modele(nom):
-    return ort.InferenceSession(str(MODELES / nom), providers=["CPUExecutionProvider"])
+    o = ort.SessionOptions()
+    o.enable_cpu_mem_arena = False  # rend la mémoire après chaque calcul (hébergement gratuit)
+    o.enable_mem_pattern = False
+    o.log_severity_level = 3
+    return ort.InferenceSession(str(MODELES / nom), o, providers=["CPUExecutionProvider"])
 
 
 def _lire_geotiff(fichier):

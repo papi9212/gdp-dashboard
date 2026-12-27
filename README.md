@@ -1,5 +1,11 @@
 # Applications de la thèse (ESP/UCAD)
 
+**Version regroupée :** `streamlit run application.py`. Un accueil et un menu pour les quatre outils, un curseur avant / après,
+le tracé de terrains, des exemples et des rapports PDF. Pages dans `vues/`, éléments communs dans `commun.py`.
+Les images du dossier `exemples/` viennent de Google Earth, sauf la vignette « Orpaillage », qui est un dessin.
+
+Les fichiers séparés ci-dessous restent utilisables.
+
 Quatre prototypes Streamlit :
 
 | Application | Fichier principal | Modèle |
