@@ -60,7 +60,8 @@ with o1:
         with haut:
             c = st.columns(3)
             c[0].metric("Part bâtie de l'image", pourcent(total), border=True)
-            c[1].metric("Surface bâtie au sol", nombre(total * w * h * m2, " m²") if m2 else "Largeur à saisir", border=True)
+            c[1].metric("Surface bâtie au sol", nombre(total * w * h * m2, " m²") if m2 else "…", border=True,
+                        help="Saisissez la largeur réelle de l'image, sous la carte, pour obtenir des m².")
             c[2].metric("Terrains mesurés", len(S.terrains), border=True)
             avant_apres(image, rendu, "Image", "Bâti en rouge", "bati_g1")
 
