@@ -1,0 +1,8 @@
+streamlit>=1.40
+numpy
+pillow
+onnxruntime
+rasterio
+folium
+streamlit-folium
+requests
