@@ -7,6 +7,7 @@ from commun import (analyser, avant_apres, carte_changements, choisir, coins_du_
                     nombre, png, pourcent, rapport, saisir_coins, superposer, titre)
 from fiscalite import page_impot
 from outils import fichier_csv, largeur_metres, liste_terrains
+from parcelles import page_parcelles
 
 NOMS = ["Bâti", "Non bâti"]
 COULEURS = [[214, 40, 40], [225, 214, 180]]
@@ -38,7 +39,7 @@ titre("Maisons et impôt foncier", "Repérez le bâti sur une image, mesurez des
       "- Modèle U-Net (ResNet34), deux classes : bâti et non bâti. IoU moyen d'environ 0,75 en validation, sur peu d'images.\n"
       "- Sur l'orthophoto de drone de Yeumbeul, l'IoU des maisons est plus faible : environ 0,50. Des rues de sable y sont prises pour des maisons.\n"
       f"- {LIMITES}")
-o1, o2, o3 = st.tabs(["Repérer le bâti", "Comparer deux dates", "Estimer l'impôt"])
+o1, o2, o4, o3 = st.tabs(["Repérer le bâti", "Comparer deux dates", "Contrôler des parcelles", "Estimer l'impôt"])
 
 with o1:
     f = choisir("bati1", ["Image de drone ou de satellite"], ["ouakam_2022.jpg"], ("Essayer avec Ouakam, 2022", "Ouakam, 2022"))
@@ -158,6 +159,9 @@ with o2:
         with st.expander("Géoréférencement : situer chaque zone", icon=":material/pin_drop:"):
             coins = saisir_coins("bati2") or coins_du_fichier(f[1])
         liste_terrains(s1, s2, i2, coins, NOMS, "bati2")
+
+with o4:
+    page_parcelles(statut, LIMITES)
 
 with o3:
     page_impot()

@@ -25,7 +25,8 @@ SIG = sa.Table(
     sa.Column("lat", sa.Float, nullable=False), sa.Column("lon", sa.Float, nullable=False), sa.Column("lieu", sa.String(200)),
     sa.Column("nature", sa.String(80)), sa.Column("description", sa.Text), sa.Column("indices", sa.Text),
     sa.Column("photo", sa.LargeBinary, nullable=False), sa.Column("photo_annotee", sa.LargeBinary),
-    sa.Column("statut", sa.String(30), nullable=False), sa.Column("fictif", sa.Boolean, nullable=False), sa.Column("brigade", sa.String(60)))
+    sa.Column("statut", sa.String(30), nullable=False), sa.Column("fictif", sa.Boolean, nullable=False), sa.Column("brigade", sa.String(60)),
+    sa.Column("touches", sa.Text), sa.Column("reponse", sa.Text))
 JOURNAL = sa.Table(
     "journal", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("code", sa.String(12), nullable=False),
     sa.Column("quand", sa.DateTime, nullable=False), sa.Column("statut", sa.String(30)), sa.Column("note", sa.Text),
@@ -74,7 +75,7 @@ def _moteur(url):
         m = sa.create_engine("sqlite:///" + str(Path(tempfile.gettempdir()) / "signalements_demo.db"))
     _meta.create_all(m)
     with m.begin() as c:  # colonnes ajoutées depuis la première version
-        for t, col in (("signalements", "brigade VARCHAR(60)"), ("journal", "auteur VARCHAR(40)")):
+        for t, col in (("signalements", "brigade VARCHAR(60)"), ("signalements", "touches TEXT"), ("signalements", "reponse TEXT"), ("journal", "auteur VARCHAR(40)")):
             if col.split()[0] not in {x["name"] for x in sa.inspect(c).get_columns(t)}:
                 c.execute(sa.text(f"ALTER TABLE {t} ADD COLUMN {col}"))
     return m
@@ -88,7 +89,7 @@ def _maintenant():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def ajouter(lat, lon, lieu, nature, description, indices, photo, annotee, fictif=False):
+def ajouter(lat, lon, lieu, nature, description, indices, photo, annotee, fictif=False, touches=()):
     """Enregistre un signalement et renvoie son code de suivi, ou None si la limite du jour est atteinte."""
     code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(10))
     with moteur().begin() as c:
@@ -97,7 +98,7 @@ def ajouter(lat, lon, lieu, nature, description, indices, photo, annotee, fictif
             return None
         c.execute(SIG.insert().values(code=code, recu=_maintenant(), lat=round(lat, 6), lon=round(lon, 6), lieu=(lieu or "")[:200],
                                       nature=nature, description=(description or "")[:1000], indices=json.dumps(indices, ensure_ascii=False),
-                                      photo=photo, photo_annotee=annotee, statut=STATUTS[0], fictif=fictif))
+                                      photo=photo, photo_annotee=annotee, statut=STATUTS[0], fictif=fictif, touches=json.dumps(list(touches), ensure_ascii=False)))
         c.execute(JOURNAL.insert().values(code=code, quand=_maintenant(), statut=STATUTS[0], note="Signalement reçu"))
     return code
 
@@ -106,7 +107,7 @@ def liste():
     """Tous les signalements, sans les photos, du plus récent au plus ancien."""
     cols = [x for x in SIG.c if x.name not in ("photo", "photo_annotee")]
     with moteur().connect() as c:
-        return [dict(l._mapping) | {"indices": json.loads(l.indices or "[]")} for l in c.execute(sa.select(*cols).order_by(SIG.c.recu.desc()))]
+        return [dict(l._mapping) | {"indices": json.loads(l.indices or "[]"), "touches": json.loads(l.touches or "[]")} for l in c.execute(sa.select(*cols).order_by(SIG.c.recu.desc()))]
 
 
 def photos(code):
@@ -120,9 +121,23 @@ def journal(code):
 
 
 def suivre(code):
-    """Statut public d'un signalement : rien d'autre n'est montré."""
+    """(statut, réponse publique) d'un signalement, ou None : rien d'autre n'est montré."""
     with moteur().connect() as c:
-        return c.scalar(sa.select(SIG.c.statut).where(SIG.c.code == code.strip().upper()))
+        l = c.execute(sa.select(SIG.c.statut, SIG.c.reponse).where(SIG.c.code == code.strip().upper())).first()
+    return tuple(l) if l else None
+
+
+def repondre(code, texte, auteur):
+    """Message lisible par la personne qui a signalé, avec son code."""
+    with moteur().begin() as c:
+        c.execute(SIG.update().where(SIG.c.code == code).values(reponse=texte[:500] or None))
+        _noter(c, code, c.scalar(sa.select(SIG.c.statut).where(SIG.c.code == code)), "Réponse publique enregistrée", auteur)
+
+
+def bilan():
+    """Nombre de signalements par nature et statut, sans position ni date."""
+    with moteur().connect() as c:
+        return [tuple(l) for l in c.execute(sa.select(SIG.c.nature, SIG.c.statut, SIG.c.fictif, sa.func.count()).group_by(SIG.c.nature, SIG.c.statut, SIG.c.fictif))]
 
 
 def _noter(c, code, statut, note, auteur):

@@ -7,9 +7,10 @@ import streamlit as st
 from PIL import Image
 from streamlit_folium import st_folium
 
-import base
+import donnees as base
 from commun import EXEMPLES, jpeg, lire_image, rapport
 from outils import fichier_csv
+from territoire import priorite, region, service
 
 S = st.session_state
 COULEUR = {"Nouveau": "red", "En vérification": "orange", "Confirmé": "darkred", "Traité": "green", "Rejeté": "gray"}
@@ -40,9 +41,9 @@ def _cas_fictifs():
     photo = (EXEMPLES / "vignette_orpaillage.jpg").read_bytes()
     b = base.brigades()
     for i, (la, lo, n, t, s) in enumerate(((12.62, -12.05, "Puits ou trous", "Plusieurs trous récents.", .62),
-                                           (12.71, -11.62, "Pollution de l'eau", "Eau trouble en aval.", .41),
-                                           (13.35, -12.72, "Machines ou matériel", "Bruit de moteur la nuit.", .55))):
-        c = base.ajouter(la, lo, "Lieu fictif", n, "CAS FICTIF. " + t, [["Site (vu du ciel)", s]], photo, None, True)
+                                           (12.71, -11.62, "Eau trouble ou poissons morts", "Eau trouble en aval.", .41),
+                                           (13.35, -12.72, "Dragues ou machines", "Bruit de moteur la nuit.", .55))):
+        c = base.ajouter(la, lo, "Lieu fictif", n, "CAS FICTIF. " + t, [["Site (vu du ciel)", s]], photo, None, True, (["Jardins ou champs"], ["Eau de boisson", "Pêche"], [])[i])
         if b and i < 2:
             base.confier(c, b[min(i, len(b) - 1)], "demo")
 
@@ -50,6 +51,12 @@ def _cas_fictifs():
 def afficher(moi):
     pilote = moi["role"] in ("ministere", "admin")
     tous = [x for x in base.liste() if pilote or (moi["brigade"] and x["brigade"] == moi["brigade"])]
+    for x in tous:
+        x["region"] = region(x["lat"], x["lon"]) or "Hors du Sénégal ?"
+        x["pres"] = [y["code"] for y in tous if y["code"] != x["code"] and _metres(x, y) <= 1000]
+        x["priorite"], x["raisons"] = priorite(x)
+        x["attente"] = (base._maintenant() - x["recu"]).days if x["statut"] in ("Nouveau", "En vérification") else 0
+    tous.sort(key=lambda x: (["Haute", "Moyenne", "Normale"].index(x["priorite"]), -x["attente"]))
     if not tous:
         st.info("Aucun signalement pour l'instant." if pilote else "Aucun dossier n'est confié à votre brigade pour l'instant.")
         if pilote and not base.permanente() and st.button("Charger trois cas fictifs"):
@@ -58,11 +65,14 @@ def afficher(moi):
         return
     choix = st.pills("Statut (nombre de sites)", base.STATUTS, selection_mode="multi", default=base.STATUTS[:3],
                      format_func=lambda s: f"{s} : {sum(x['statut'] == s for x in tous)}")
-    b, d = st.columns(2, gap="large")
+    b, r, d = st.columns(3, gap="large")
+    regs = r.multiselect("Région", sorted({x["region"] for x in tous}), placeholder="Toutes")
     mini = b.slider("Indice minimum du modèle", 0, 100, 0, 5, format="%d %%",
                     help="Score du meilleur indice trouvé sur la photo. À 0, les photos sans aucun indice restent visibles.")
     noms = d.multiselect("Brigade", [AUCUNE] + base.brigades(), placeholder="Toutes") if pilote else []
-    vus = [x for x in tous if x["statut"] in choix and _indice(x) * 100 >= mini and (not noms or (x["brigade"] or AUCUNE) in noms)]
+    vus = [x for x in tous if x["statut"] in choix and _indice(x) * 100 >= mini and (not regs or x["region"] in regs) and (not noms or (x["brigade"] or AUCUNE) in noms)]
+    if vieux := [x["code"] for x in tous if x["attente"] >= 7]:
+        st.warning(f"Sans décision depuis 7 jours ou plus : {', '.join(vieux[:8])}.", icon=":material/schedule:")
     if not vus:
         st.info("Aucun site avec ces filtres.")
         return
@@ -83,14 +93,15 @@ def afficher(moi):
         if clic in codes:
             S.dossier = clic
     with st.expander("Voir la liste", icon=":material/list:"):
-        lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Statut": x["statut"], "Brigade": x["brigade"] or AUCUNE, "Nature": x["nature"],
+        lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Priorité proposée": x["priorite"], "Statut": x["statut"], "Région": x["region"], "Brigade": x["brigade"] or AUCUNE,
+                   "Nature": x["nature"], "Touché": ", ".join(x["touches"]), "Service proposé": service(x["nature"]),
                    "Indice du modèle (%)": round(_indice(x) * 100), "Latitude": x["lat"], "Longitude": x["lon"], "Fictif": "oui" if x["fictif"] else ""} for x in vus]
         st.dataframe(lignes, hide_index=True)
         st.download_button("Télécharger la liste (CSV)", fichier_csv(lignes), "sites.csv", "text/csv", on_click="ignore")
 
     st.divider()
     code = st.selectbox("Dossier ouvert", codes, key="dossier", on_change=_autre_dossier,
-                        format_func=lambda c: next((f"{c}, {x['nature']}, {x['statut']}" for x in vus if x["code"] == c), c))
+                        format_func=lambda c: next((f"{c}, priorité {x['priorite'].lower()}, {x['nature']}, {x['statut']}" for x in vus if x["code"] == c), c))
     _dossier(next(x for x in vus if x["code"] == code), moi, pilote, tous)
 
 
@@ -98,7 +109,7 @@ def _changer_statut(x, moi, pilote):
     permis = base.STATUTS if pilote else [s for s in base.STATUTS if s != "Traité"]
     with st.form("suivi" + x["code"]):
         statut = st.selectbox("Statut", permis, index=permis.index(x["statut"]), help=None if pilote else "Seul le ministère peut clore un dossier (« Traité »).")
-        note = st.text_input("Motif ou précision", max_chars=500)
+        note = st.text_input("Motif ou précision", max_chars=500, placeholder="Exemple : site autorisé, déjà traité, photo illisible")
         if st.form_submit_button("Enregistrer le statut", type="primary"):
             base.changer(x["code"], statut, note, moi["id"])
             st.toast(f"{x['code']} : « {statut} ».")
@@ -120,16 +131,20 @@ def _dossier(x, moi, pilote, tous):
             st.image(ph.photo_annotee if vue == "Indices encadrés" else ph.photo, width="stretch")
         with b:
             st.markdown(f"**{x['nature']}**, reçu le {x['recu']:%d/%m/%Y à %H:%M}")
-            st.write(f"Position : {x['lat']:.5f}, {x['lon']:.5f}")
+            st.write(f"Priorité proposée : **{x['priorite']}**" + (f" ({', '.join(x['raisons'])})" if x["raisons"] else "") + ". À confirmer par un agent.")
+            st.write(f"Service proposé : {service(x['nature'])}")
+            st.write(f"Région : {x['region']}. Position : {x['lat']:.5f}, {x['lon']:.5f}")
+            if x["region"] in ("Kédougou", "Tambacounda") and "Arbres" not in x["nature"] and "Feu" not in x["nature"]:
+                st.caption("Activité minière suspendue jusqu'au 30 juin 2027 à moins de 500 m de la rive gauche de la Falémé. Vérifiez la distance sur une carte officielle, "
+                           "et si le site a un permis.")
             if x["lieu"]:
                 st.caption(x["lieu"])
             st.link_button("Itinéraire vers le site", f"https://www.google.com/maps/dir/?api=1&destination={x['lat']},{x['lon']}", icon=":material/directions:")
             st.text(x["description"] or "Aucune précision donnée.")
             st.write("Indices du modèle : " + (", ".join(f"{n} ({s * 100:.0f} %)" for n, s in x["indices"][:6]) or "aucun, ce qui ne prouve rien") + ".")
             st.write(f"Brigade : {x['brigade'] or AUCUNE}")
-            pres = [y["code"] for y in tous if y["code"] != code and _metres(x, y) <= 1000]
-            if pres:
-                st.info(f"À moins de 1 km : {', '.join(pres[:5])}. Il peut s'agir du même site.")
+            if x["pres"]:
+                st.info(f"À moins de 1 km : {', '.join(x['pres'][:5])}. Il peut s'agir du même site.")
             if pilote:
                 br = base.brigades()
                 if br:
@@ -146,6 +161,13 @@ def _dossier(x, moi, pilote, tous):
                 st.success("Dossier clos par le ministère : il n'est plus modifiable.")
             else:
                 _changer_statut(x, moi, pilote)
+            if pilote:
+                with st.form("reponse" + code):
+                    rep = st.text_area("Réponse à la personne qui a signalé", x["reponse"] or "", max_chars=500, help="Elle la lira avec son code de suivi. "
+                                       "N'écrivez ni nom, ni date d'intervention prévue.")
+                    if st.form_submit_button("Publier la réponse"):
+                        base.repondre(code, rep.strip(), moi["id"])
+                        st.rerun()
         st.caption(LIMITES)
     with t[1]:
         if surf:
@@ -202,7 +224,8 @@ def _dossier(x, moi, pilote, tous):
         ims = [(Image.open(io.BytesIO(ph.photo_annotee or ph.photo)), "Photo du signalement")]
         ims += [(Image.open(io.BytesIO(p)), f"Terrain, {i['quand']:%d/%m/%Y}") for i in inter for p in i["photos"]][:2]
         rapport(f"dossier_{code}.pdf", f"Dossier du site {code}" + (" (fictif)" if x["fictif"] else ""), ims,
-                [("Reçu le (heure de Dakar)", _quand(x["recu"])), ("Latitude, longitude", f"{x['lat']:.5f}, {x['lon']:.5f}"), ("Nature", x["nature"]), ("Statut", x["statut"]),
+                [("Reçu le (heure de Dakar)", _quand(x["recu"])), ("Latitude, longitude", f"{x['lat']:.5f}, {x['lon']:.5f}"), ("Nature", x["nature"]), ("Touché", ", ".join(x["touches"]) or "non précisé"),
+                 ("Priorité proposée", x["priorite"]), ("Service proposé", service(x["nature"])), ("Région", x["region"]), ("Statut", x["statut"]),
                  ("Brigade", x["brigade"] or AUCUNE), ("Meilleur indice du modèle", f"{_indice(x) * 100:.0f} %" if x["indices"] else "aucun"),
                  ("Dernière surface estimée", f"{surf[-1]['surface']:g} ha".replace(".", ",") if surf else "non mesurée"), ("Interventions", len(inter))],
                 LIMITES, "pdf" + code,

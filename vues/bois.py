@@ -16,7 +16,7 @@ titre("Coupe de bois", "Ajoutez deux images de la même forêt. L'outil montre o
       "- Étape 1 : un indice de couleur repère ce qui était vert et ne l'est plus.\n"
       "- Étape 2 : le modèle d'occupation du sol de la thèse donne un deuxième avis. S'il voit aussi un changement, la perte est « probable », sinon « à vérifier ».\n"
       "- Test sur deux coupes en Inde, avec carte de référence : score IoU de 0,94 pour une coupe nette et de 0,68 pour une forêt claire au bord d'une mine. "
-      "Aucun test n'a encore été fait sur une forêt du Sénégal.\n"
+      "Scores optimistes : deux images seulement, avec une référence tirée elle aussi d'indices de végétation. Aucun test n'a encore été fait sur une forêt du Sénégal.\n"
       f"- {LIMITES}")
 a, b = st.columns(2)
 f = [a.file_uploader("Image la plus ancienne", FORMATS, key="bois_f0"), b.file_uploader("Image la plus récente", FORMATS, key="bois_f1")]

@@ -8,12 +8,12 @@ from streamlit_folium import st_folium
 from streamlit_geolocation import streamlit_geolocation
 from streamlit_image_coordinates import streamlit_image_coordinates
 
-import base
+import donnees as base
 from commun import FORMATS, coins_du_fichier, jpeg, lire_image, titre
 from detection import chercher_lieu, dessiner, detecter, gps_photo
 from outils import position
+from territoire import NATURES, ORPAILLAGE, SECOURS, TOUCHES, region
 
-NATURES = ["Puits ou trous", "Machines ou matériel", "Pollution de l'eau", "Arbres coupés", "Autre"]
 S = st.session_state
 
 
@@ -37,7 +37,7 @@ if qui and base.permanente():
     st.info(f"Les signalements sont reçus par : **{qui}**. En cas de danger immédiat, appelez d'abord les secours.", icon=":material/mark_email_read:")
 else:
     st.warning("**Version de démonstration.** Aucun service officiel ne reçoit ces signalements pour l'instant. "
-               "Utilisez des photos d'essai, pas une vraie dénonciation.", icon=":material/science:")
+               f"Utilisez des photos d'essai, pas une vraie dénonciation. Pour une vraie alerte : {SECOURS}", icon=":material/science:")
 
 if S.get("sig_code"):
     with st.container(border=True, key="bloc_code"):
@@ -55,7 +55,13 @@ with st.expander("Suivre un signalement avec son code", icon=":material/search:"
         code = st.text_input("Code de suivi", max_chars=12)
         if st.form_submit_button("Voir le statut") and code.strip():
             r = base.suivre(code)
-            st.success(f"Statut : {r}") if r else st.error("Code inconnu. Vérifiez les lettres et les chiffres.")
+            if r:
+                st.success(f"Statut : {r[0]}")
+                if r[1]:
+                    st.write("Réponse des agents :")
+                    st.text(r[1])
+            else:
+                st.error("Code inconnu. Vérifiez les lettres et les chiffres.")
 with st.expander("Votre sécurité", icon=":material/shield:"):
     st.markdown("- Ne prenez aucun risque pour une photo, et ne vous approchez pas du site.\n"
                 "- L'application n'enregistre ni votre nom, ni votre numéro, ni votre position, seulement celle du site que vous choisissez.\n"
@@ -98,7 +104,10 @@ if S.sig_flou and st.button("Annuler le dernier flou", icon=":material/undo:"):
 
 st.subheader("2. L'emplacement du site", anchor=False)
 if S.sig_pos:
-    st.success(f"{S.sig_lieu} : {S.sig_pos[0]:.5f}, {S.sig_pos[1]:.5f}. Corrigez sur la carte si besoin.")
+    r = region(*S.sig_pos)
+    st.success(f"{S.sig_lieu} : {S.sig_pos[0]:.5f}, {S.sig_pos[1]:.5f}{f' (région de {r})' if r else ''}. Corrigez sur la carte si besoin.")
+    if not r:
+        st.warning("Ce point semble être hors du Sénégal, ou tout près de la frontière. Vérifiez-le sur la carte.")
 else:
     st.info("La photo ne contient pas de position. Cherchez un lieu, puis cliquez sur la carte.")
 with st.form("lieu", border=False):
@@ -131,7 +140,10 @@ if clic and clic != S.get("sig_clic_carte"):
     st.rerun()
 
 st.subheader("3. Vérifier et envoyer", anchor=False)
-nature = st.pills("Ce que vous avez vu", NATURES, default=NATURES[0])
+nature = st.pills("Ce que vous avez vu", list(NATURES), default="Puits ou trous", format_func=lambda n: f"{NATURES[n][0]} {n}")
+touches = st.pills("Qui ou quoi est touché ? (facultatif, plusieurs choix)", list(TOUCHES), selection_mode="multi", format_func=lambda n: f"{TOUCHES[n]} {n}")
+if "Personnes en danger" in touches:
+    st.error(f"**N'attendez pas une réponse ici.** Appelez : {SECOURS}", icon=":material/emergency:")
 texte = st.text_area("Précisions (facultatif)", max_chars=1000, placeholder="Exemple : plusieurs puits au bord de la rivière, activité surtout la nuit.",
                      help="N'écrivez ni votre nom, ni celui d'une autre personne.")
 ok = st.checkbox("J'ai vérifié la photo et l'emplacement, et rien ne permet de m'identifier.")
@@ -140,10 +152,10 @@ if st.button("Envoyer le signalement", type="primary", icon=":material/send:", d
         st.error("Limite de cinq signalements atteinte pour cette visite.")
         st.stop()
     with st.spinner("Recherche d'indices et enregistrement…"):
-        trouves = detecter(floue, 0.25) if nature != "Arbres coupés" else []  # ce modèle ne connaît que l'orpaillage
+        trouves = detecter(floue, 0.25) if nature in ORPAILLAGE else []  # ce modèle ne connaît que l'orpaillage
         try:
             code = base.ajouter(*S.sig_pos, S.sig_lieu, nature or "Autre", texte, [[n, round(s, 2)] for n, s, _ in trouves], jpeg(floue),
-                                jpeg(dessiner(floue, trouves)) if trouves else None)
+                                jpeg(dessiner(floue, trouves)) if trouves else None, touches=touches)
         except Exception:
             st.error("Le signalement n'a pas été enregistré : la base de données ne répond pas. Réessayez dans quelques minutes.")
             st.stop()

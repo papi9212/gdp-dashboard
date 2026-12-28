@@ -37,9 +37,14 @@ Pages `vues/signaler.py` et `vues/agent.py`, base dans `base.py`. Réglages à m
 
 Organisation inspirée de l'outil de Pixstart pour la Côte d'Ivoire (accès ministère et accès brigade). Le code est original.
 Mots de passe hachés avec scrypt ; mot de passe provisoire à changer à la première connexion ; blocage de cinq minutes après cinq erreurs.
-Fichiers : `base.py` (données et comptes), `comptes.py`, `sites.py`, `vues/agent.py`.
+Fichiers : `donnees.py` (données et comptes), `gestion_comptes.py`, `dossiers.py`, `vues/agent.py`.
 
 ### Coupe de bois
 
 `vegetation.py` : indice vert-rouge (végétation si vert > rouge), puis deuxième avis du modèle `sol.onnx`. Deux coupes de test en Inde : IoU 0,68 et 0,94.
 Images d'exemple `foret_avant.png` et `foret_apres.png` tirées de [IndiaForestChange-S2](https://github.com/Hi-na-2004/IndiaForestChange-S2) (code MIT ; contient des données Copernicus Sentinel modifiées, 2023-2026).
+
+### Adaptation au Sénégal
+
+`territoire.py` : régions (limites simplifiées de Natural Earth, `regions.json`), natures de signalement, service proposé et règle de priorité.
+`parcelles.py` : contrôle parcelle par parcelle (GeoTIFF et GeoJSON en EPSG:4326, champs `nicad` et `statut`). `exemples/parcelles_fictives.geojson` est entièrement inventé.

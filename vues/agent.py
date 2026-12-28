@@ -2,9 +2,9 @@ import time
 
 import streamlit as st
 
-import base
-import comptes
-import sites
+import donnees as base
+import gestion_comptes as comptes
+import dossiers as sites
 from commun import titre
 
 S = st.session_state
