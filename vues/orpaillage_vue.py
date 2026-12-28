@@ -21,7 +21,7 @@ st.session_state.setdefault("position", None)
 st.session_state.setdefault("lieu", "")
 
 titre("Orpaillage", "Ajoutez une photo ou une vue aérienne. L'outil encadre les indices possibles et prépare une fiche avec la position.",
-      f"- Modèle YOLOv9 (GELAN-C).\n- {LIMITES}\n- Rien n'est transmis aux autorités : vous téléchargez vous-même le résultat.\n"
+      f"- Modèle YOLOv9 (GELAN-C).\n- {LIMITES}\n- Cette page n'enregistre et ne transmet rien : vous téléchargez vous-même le résultat.\n"
       "- Protégez les personnes : ne montrez pas de visage et ne notez pas votre nom dans la fiche si vous signalez un site.")
 st.subheader("1. L'image", anchor=False)
 fichier = st.file_uploader("Photo, image de drone ou de satellite", ["jpg", "jpeg", "png", "tif", "tiff"])
@@ -36,7 +36,22 @@ if fichier:
         st.caption("Avec ces coordonnées, chaque indice détecté reçoit sa propre latitude et sa propre longitude.")
         coins = saisir_coins("orp") or coins
 
-st.subheader("2. Le lieu", anchor=False)
+if not fichier:
+    st.info("Ajoutez une image pour lancer la détection.")
+    st.stop()
+
+st.subheader("2. Les indices", anchor=False)
+a, b = st.columns(2)
+choix = a.pills("Indices à chercher", CLASSES, selection_mode="multi", default=CLASSES)
+seuil = b.slider("Confiance minimale", 0.05, 0.95, 0.25, 0.05, help="Plus haut : moins de fausses alertes, mais plus d'indices manqués.")
+zone_indices = st.container()
+image = lire_image(fichier)
+h, w = image.shape[:2]
+with zone_indices, st.spinner("Détection en cours…"):
+    trouves = [d for d in detecter(image, seuil) if d[0] in choix]
+points = [position(coins, (q[0] + q[2]) / 2, (q[1] + q[3]) / 2, w, h) for _, _, q in trouves] if coins else []
+
+st.subheader("3. Le lieu", anchor=False)
 with st.form("recherche"):
     nom = st.text_input("Nom du lieu, au Sénégal", placeholder="Kédougou")
     if st.form_submit_button("Chercher") and nom.strip():
@@ -62,18 +77,6 @@ if st.checkbox("Utiliser la position GPS de mon appareil", help="Votre navigateu
 st.write("Vous pouvez aussi cliquer sur la carte pour placer le point exact.")
 zone_carte = st.container()
 
-st.subheader("3. Les indices", anchor=False)
-a, b = st.columns(2)
-choix = a.pills("Indices à chercher", CLASSES, selection_mode="multi", default=CLASSES)
-seuil = b.slider("Confiance minimale", 0.05, 0.95, 0.25, 0.05, help="Plus haut : moins de fausses alertes, mais plus d'indices manqués.")
-trouves, points = [], []
-if fichier:
-    image = lire_image(fichier)
-    h, w = image.shape[:2]
-    with st.spinner("Détection en cours…"):
-        trouves = [d for d in detecter(image, seuil) if d[0] in choix]
-    if coins:
-        points = [position(coins, (q[0] + q[2]) / 2, (q[1] + q[3]) / 2, w, h) for _, _, q in trouves]
 
 with zone_carte:
     pos = position(coins, 0.5, 0.5, 1, 1) if coins else st.session_state.position
@@ -89,11 +92,9 @@ with zone_carte:
         placer((clic["lat"], clic["lng"]), "Point choisi sur la carte")
         st.rerun()
     if pos:
-        st.success(f"{lieu} — latitude {pos[0]:.5f}, longitude {pos[1]:.5f}")
+        st.success(f"{lieu} : latitude {pos[0]:.5f}, longitude {pos[1]:.5f}")
 
-if not fichier:
-    st.info("Ajoutez une image pour lancer la détection.")
-else:
+with zone_indices:
     rendu = Image.fromarray(image)
     dessin = ImageDraw.Draw(rendu)
     trait = max(2, max(image.shape) // 300)
@@ -114,7 +115,7 @@ else:
         st.info("Aucun indice trouvé. Cela ne prouve pas l'absence d'orpaillage : baissez la confiance minimale ou essayez une image plus nette.")
     if trouves:
         if not pos:
-            st.warning("Aucun lieu choisi : les colonnes de position seront vides.")
+            st.warning("Aucun lieu choisi : indiquez-le plus bas, sinon la position restera vide dans la fiche.")
         lignes = []
         for k, (n, s, q) in enumerate(trouves):
             p = points[k] if coins else pos
@@ -131,4 +132,5 @@ else:
                     + [(f"Indice {k} : {l['Indice']}", f"confiance {l['Confiance'] * 100:.0f} %") for k, l in enumerate(lignes[:11], 1)], LIMITES, "orp_pdf")
         b.download_button("Liste (CSV)", fichier_csv(lignes), "detections.csv", "text/csv", on_click="ignore", width="stretch")
         c.download_button("Image annotée (PNG)", png(np.array(rendu)), "detections.png", "image/png", on_click="ignore", width="stretch")
+    st.page_link(st.session_state.pages["signaler"], label="Envoyer un signalement aux agents", icon=":material/add_location_alt:")
     st.caption(LIMITES)

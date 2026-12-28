@@ -58,11 +58,11 @@ with o1:
                                   help="Donne les surfaces en m². Sur Google Earth, utilisez la barre d'échelle ou l'outil règle.")
         m2 = (largeur / w) ** 2 if largeur else 0
         with haut:
-            c = st.columns(3)
+            c = st.columns(3 if m2 else 2)
             c[0].metric("Part bâtie de l'image", pourcent(total), border=True)
-            c[1].metric("Surface bâtie au sol", nombre(total * w * h * m2, " m²") if m2 else "…", border=True,
-                        help="Saisissez la largeur réelle de l'image, sous la carte, pour obtenir des m².")
-            c[2].metric("Terrains mesurés", len(S.terrains), border=True)
+            c[1].metric("Terrains mesurés", len(S.terrains), border=True)
+            if m2:
+                c[2].metric("Surface bâtie au sol", nombre(total * w * h * m2, " m²"), border=True)
             avant_apres(image, rendu, "Image", "Bâti en rouge", "bati_g1")
 
         st.subheader("Mesurer des terrains", anchor=False)

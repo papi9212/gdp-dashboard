@@ -166,10 +166,11 @@ def surface_pixel(coins, w, h):
 
 
 def fichier_csv(lignes):
+    sur = lambda v: "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") else v  # jamais lu comme une formule par Excel
     t = io.StringIO()
     e = csv.DictWriter(t, lignes[0].keys())
     e.writeheader()
-    e.writerows(lignes)
+    e.writerows({k: sur(v) for k, v in l.items()} for l in lignes)
     return t.getvalue().encode("utf-8-sig")
 
 

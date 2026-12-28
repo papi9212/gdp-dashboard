@@ -1,5 +1,6 @@
 """Carte des sites et dossier d'un site, selon l'accès : ministère, brigade ou administrateur."""
 import io
+import math
 
 import folium
 import streamlit as st
@@ -23,6 +24,16 @@ def _indice(x):
 
 def _quand(d):
     return d.strftime("%d/%m/%Y %H:%M")
+
+
+def _autre_dossier():
+    """Oublie le dernier repère touché : on peut le toucher de nouveau."""
+    S.tour_carte = S.get("tour_carte", 0) + 1
+
+
+def _metres(x, y):
+    dy, dx = (x["lat"] - y["lat"]) * 111_320, (x["lon"] - y["lon"]) * 111_320 * math.cos(math.radians(x["lat"]))
+    return math.hypot(dx, dy)
 
 
 def _cas_fictifs():
@@ -65,38 +76,50 @@ def afficher(moi):
     la, lo = [x["lat"] for x in vus], [x["lon"] for x in vus]
     carte.fit_bounds([[min(la) - .05, min(lo) - .05], [max(la) + .05, max(lo) + .05]])
     st.caption("Touchez un repère pour ouvrir son dossier. Rouge : nouveau. Orange : en vérification. Rouge foncé : confirmé. Vert : traité.")
-    clic = (st_folium(carte, height=380, use_container_width=True, returned_objects=["last_object_clicked_tooltip"], key="carte_sites") or {}
+    clic = (st_folium(carte, height=380, use_container_width=True, returned_objects=["last_object_clicked_tooltip"], key=f"carte_sites{S.get('tour_carte', 0)}") or {}
             ).get("last_object_clicked_tooltip")
     if clic != S.get("clic_site"):
         S.clic_site = clic
         if clic in codes:
             S.dossier = clic
     with st.expander("Voir la liste", icon=":material/list:"):
-        lignes = [{"Code": x["code"], "Reçu (UTC)": _quand(x["recu"]), "Statut": x["statut"], "Brigade": x["brigade"] or AUCUNE, "Nature": x["nature"],
+        lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Statut": x["statut"], "Brigade": x["brigade"] or AUCUNE, "Nature": x["nature"],
                    "Indice du modèle (%)": round(_indice(x) * 100), "Latitude": x["lat"], "Longitude": x["lon"], "Fictif": "oui" if x["fictif"] else ""} for x in vus]
         st.dataframe(lignes, hide_index=True)
         st.download_button("Télécharger la liste (CSV)", fichier_csv(lignes), "sites.csv", "text/csv", on_click="ignore")
 
     st.divider()
-    code = st.selectbox("Dossier ouvert", codes, key="dossier",
+    code = st.selectbox("Dossier ouvert", codes, key="dossier", on_change=_autre_dossier,
                         format_func=lambda c: next((f"{c}, {x['nature']}, {x['statut']}" for x in vus if x["code"] == c), c))
-    _dossier(next(x for x in vus if x["code"] == code), moi, pilote)
+    _dossier(next(x for x in vus if x["code"] == code), moi, pilote, tous)
 
 
-def _dossier(x, moi, pilote):
+def _changer_statut(x, moi, pilote):
+    permis = base.STATUTS if pilote else [s for s in base.STATUTS if s != "Traité"]
+    with st.form("suivi" + x["code"]):
+        statut = st.selectbox("Statut", permis, index=permis.index(x["statut"]), help=None if pilote else "Seul le ministère peut clore un dossier (« Traité »).")
+        note = st.text_input("Motif ou précision", max_chars=500)
+        if st.form_submit_button("Enregistrer le statut", type="primary"):
+            base.changer(x["code"], statut, note, moi["id"])
+            st.toast(f"{x['code']} : « {statut} ».")
+            st.rerun()
+
+
+def _dossier(x, moi, pilote, tous):
     code, ph, inter, rap, j = x["code"], base.photos(x["code"]), base.interventions(x["code"]), base.rapports(x["code"]), base.journal(x["code"])
     if ph is None:
         st.warning("Ce dossier vient d'être supprimé.")
         return
+    clos = x["statut"] == "Traité" and not pilote
     surf = [i for i in reversed(inter) if i["surface"] is not None]
-    t = st.tabs(["Infos", "Évolution", f"Interventions ({len(inter)})", "Rapports"])
+    t = st.tabs(["Infos", "Évolution", "Interventions", "Rapports"])
     with t[0]:
         a, b = st.columns([3, 2], gap="large")
         with a:
             vue = st.segmented_control("Vue", ["Photo", "Indices encadrés"], default="Photo", key="v" + code, label_visibility="collapsed") if ph.photo_annotee else "Photo"
             st.image(ph.photo_annotee if vue == "Indices encadrés" else ph.photo, width="stretch")
         with b:
-            st.markdown(f"**{x['nature']}**, reçu le {x['recu']:%d/%m/%Y à %H:%M} (UTC)")
+            st.markdown(f"**{x['nature']}**, reçu le {x['recu']:%d/%m/%Y à %H:%M}")
             st.write(f"Position : {x['lat']:.5f}, {x['lon']:.5f}")
             if x["lieu"]:
                 st.caption(x["lieu"])
@@ -104,6 +127,9 @@ def _dossier(x, moi, pilote):
             st.text(x["description"] or "Aucune précision donnée.")
             st.write("Indices du modèle : " + (", ".join(f"{n} ({s * 100:.0f} %)" for n, s in x["indices"][:6]) or "aucun, ce qui ne prouve rien") + ".")
             st.write(f"Brigade : {x['brigade'] or AUCUNE}")
+            pres = [y["code"] for y in tous if y["code"] != code and _metres(x, y) <= 1000]
+            if pres:
+                st.info(f"À moins de 1 km : {', '.join(pres[:5])}. Il peut s'agir du même site.")
             if pilote:
                 br = base.brigades()
                 if br:
@@ -116,14 +142,10 @@ def _dossier(x, moi, pilote):
                             st.rerun()
                 else:
                     st.caption("Aucune brigade : l'administrateur doit d'abord créer un compte de brigade.")
-            permis = base.STATUTS if pilote else [s for s in base.STATUTS if s != "Traité" or x["statut"] == "Traité"]
-            with st.form("suivi" + code):
-                statut = st.selectbox("Statut", permis, index=permis.index(x["statut"]), help=None if pilote else "Seul le ministère peut clore un dossier (« Traité »).")
-                note = st.text_input("Motif ou précision", max_chars=500)
-                if st.form_submit_button("Enregistrer le statut", type="primary"):
-                    base.changer(code, statut, note, moi["id"])
-                    st.toast(f"{code} : « {statut} ».")
-                    st.rerun()
+            if clos:
+                st.success("Dossier clos par le ministère : il n'est plus modifiable.")
+            else:
+                _changer_statut(x, moi, pilote)
         st.caption(LIMITES)
     with t[1]:
         if surf:
@@ -134,38 +156,41 @@ def _dossier(x, moi, pilote):
         else:
             st.info("Aucune surface notée. Les agents peuvent en ajouter une à chaque intervention.")
         st.markdown("**Historique du dossier**")
-        st.dataframe([{"Date (UTC)": _quand(l["quand"]), "Statut": l["statut"], "Note": l["note"], "Par": l["auteur"] or ""} for l in reversed(j)], hide_index=True)
+        st.dataframe([{"Date (heure de Dakar)": _quand(l["quand"]), "Statut": l["statut"], "Note": l["note"], "Par": l["auteur"] or ""} for l in reversed(j)], hide_index=True)
     with t[2]:
-        with st.expander("Ajouter une intervention", icon=":material/add_a_photo:", expanded=not inter and not pilote):
-            with st.form("inter" + code, clear_on_submit=True):
-                texte = st.text_area("Ce qui a été vu ou fait", max_chars=2000)
-                surface = st.number_input("Surface estimée du site, en hectares (facultatif)", 0.0, 100000.0, None, 0.1)
-                fs = st.file_uploader("Photos (trois au plus)", ["jpg", "jpeg", "png"], accept_multiple_files=True, help="Évitez les visages. Les données cachées des photos sont effacées.")
-                if st.form_submit_button("Ajouter", type="primary"):
-                    if not texte.strip():
-                        st.error("Écrivez au moins une phrase.")
-                    elif len(fs) > 3:
-                        st.error("Trois photos au plus par intervention.")
-                    else:
-                        base.intervenir(code, texte.strip(), surface, [jpeg(lire_image(f)) for f in fs], moi["id"])
-                        st.rerun()
-        if not inter:
+        if not clos:
+            with st.expander("Ajouter une intervention", icon=":material/add_a_photo:", expanded=not inter and not pilote):
+                with st.form("inter" + code, clear_on_submit=True):
+                    texte = st.text_area("Ce qui a été vu ou fait", max_chars=2000)
+                    surface = st.number_input("Surface estimée du site, en hectares (facultatif)", 0.0, 100000.0, None, 0.1)
+                    fs = st.file_uploader("Photos (trois au plus)", ["jpg", "jpeg", "png"], accept_multiple_files=True, help="Évitez les visages. Les données cachées des photos sont effacées.")
+                    if st.form_submit_button("Ajouter", type="primary"):
+                        if not texte.strip():
+                            st.error("Écrivez au moins une phrase.")
+                        elif len(fs) > 3:
+                            st.error("Trois photos au plus par intervention.")
+                        else:
+                            base.intervenir(code, texte.strip(), surface, [jpeg(lire_image(f)) for f in fs], moi["id"])
+                            st.rerun()
+        if inter:
+            st.markdown(f"**{len(inter)} intervention{'s' if len(inter) > 1 else ''}**")
+        else:
             st.caption("Aucune intervention pour l'instant.")
         for i in inter:
             with st.container(border=True):
-                st.markdown(f"**{_quand(i['quand'])} (UTC)**, par {i['auteur']}" + (f", {i['surface']:g} ha".replace(".", ",") if i["surface"] is not None else ""))
+                st.markdown(f"**{_quand(i['quand'])}**, par {i['auteur']}" + (f", {i['surface']:g} ha".replace(".", ",") if i["surface"] is not None else ""))
                 st.text(i["texte"])
                 if i["photos"]:
                     for c, p in zip(st.columns(3), i["photos"]):
                         c.image(p, width="stretch")
     with t[3]:
         a, b = st.columns(2, gap="large")
-        for col, genre, nom, droit in ((a, "brigade", "Rapport de la brigade", moi["role"] == "brigade"), (b, "ministère", "Rapport du ministère", pilote)):
+        for col, genre, nom, droit in ((a, "brigade", "Rapport de la brigade", moi["role"] == "brigade" and not clos), (b, "ministère", "Rapport du ministère", pilote)):
             r = rap.get(genre)
             with col:
                 st.markdown(f"**{nom}**")
                 if r:
-                    st.caption(f"Par {r['auteur']}, le {_quand(r['quand'])} (UTC)")
+                    st.caption(f"Par {r['auteur']}, le {_quand(r['quand'])}")
                 if droit:
                     with st.form(f"rap{genre}{code}"):
                         txt = st.text_area(nom, r["texte"] if r else "", max_chars=5000, height=180, label_visibility="collapsed")
@@ -177,7 +202,7 @@ def _dossier(x, moi, pilote):
         ims = [(Image.open(io.BytesIO(ph.photo_annotee or ph.photo)), "Photo du signalement")]
         ims += [(Image.open(io.BytesIO(p)), f"Terrain, {i['quand']:%d/%m/%Y}") for i in inter for p in i["photos"]][:2]
         rapport(f"dossier_{code}.pdf", f"Dossier du site {code}" + (" (fictif)" if x["fictif"] else ""), ims,
-                [("Reçu le (UTC)", _quand(x["recu"])), ("Latitude, longitude", f"{x['lat']:.5f}, {x['lon']:.5f}"), ("Nature", x["nature"]), ("Statut", x["statut"]),
+                [("Reçu le (heure de Dakar)", _quand(x["recu"])), ("Latitude, longitude", f"{x['lat']:.5f}, {x['lon']:.5f}"), ("Nature", x["nature"]), ("Statut", x["statut"]),
                  ("Brigade", x["brigade"] or AUCUNE), ("Meilleur indice du modèle", f"{_indice(x) * 100:.0f} %" if x["indices"] else "aucun"),
                  ("Dernière surface estimée", f"{surf[-1]['surface']:g} ha".replace(".", ",") if surf else "non mesurée"), ("Interventions", len(inter))],
                 LIMITES, "pdf" + code,

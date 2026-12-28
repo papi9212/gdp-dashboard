@@ -20,7 +20,7 @@ if f:
     with st.expander("Ajouter les coordonnées pour obtenir des hectares", icon=":material/pin_drop:"):
         coins = saisir_coins("mer") or coins_du_fichier(f[1])
     ha = surface_pixel(coins, s1.shape[1], s1.shape[0]) * s1.size / 10_000 if coins else None
-    perdu, gagne = float(((s1 == 0) & (s2 == 1)).mean()), float(((s1 == 1) & (s2 == 0)).mean())
+    perdu, gagne = round(float(((s1 == 0) & (s2 == 1)).mean()), 3), round(float(((s1 == 1) & (s2 == 0)).mean()), 3)
     detail = lambda x: f"{x * ha:,.1f} ha".replace(",", " ").replace(".", ",") if ha else None
     carte = carte_changements(i2, s1, s2, COULEURS)
     with zone:

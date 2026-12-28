@@ -12,7 +12,7 @@ CARTES = (
     ("mer", "vignette_mer.jpg", "Avancée de la mer",
      "Comparer deux images d'une côte et voir où la terre est devenue de l'eau."),
     ("orpaillage_vue", "vignette_orpaillage.jpg", "Orpaillage",
-     "Chercher des indices sur une photo et préparer un signalement avec sa position."))
+     "Chercher des indices sur une photo et préparer une fiche avec sa position."))
 for c, (page, image, nom, texte) in zip(st.columns(3), CARTES):
     with c.container(border=True, height="stretch"):
         st.image(str(EXEMPLES / image), width="stretch")
@@ -20,6 +20,17 @@ for c, (page, image, nom, texte) in zip(st.columns(3), CARTES):
         st.write(texte)
         st.page_link(P[page], label="Ouvrir", icon=":material/arrow_forward:")
 st.caption(f"{SOURCE} La vignette « Orpaillage » est un dessin.")
+
+st.subheader("Du signalement à l'intervention", anchor=False)
+for c, (page, nom, texte, lien, icone) in zip(st.columns(2), (
+        ("signaler", "Vous avez vu un site d'orpaillage ?", "Envoyez une photo et l'emplacement, sans donner votre nom. Un code permet de suivre le dossier.",
+         "Signaler un site", ":material/add_location_alt:"),
+        ("agent", "Vous êtes agent ?", "Le ministère confie chaque site à une brigade. La brigade ajoute ses photos, ses mesures et son rapport.",
+         "Ouvrir l'espace agent", ":material/lock:"))):
+    with c.container(border=True, height="stretch"):
+        st.markdown(f"**{nom}**")
+        st.write(texte)
+        st.page_link(P[page], label=lien, icon=icone)
 
 a, b = st.columns(2, gap="large")
 with a:
@@ -31,6 +42,5 @@ with b:
     st.subheader("Ce qu'il faut savoir", anchor=False)
     st.markdown("- Les modèles ont appris sur peu d'images, surtout Dakar et Saint-Louis. Ailleurs, ils se trompent plus.\n"
                 "- Une carte n'est ni un cadastre, ni une preuve, ni un avis d'imposition.\n"
-                "- Seule la page « Signaler un site » enregistre une photo, après votre accord. Les autres outils ne gardent rien. "
+                "- Seuls les signalements et l'espace agent enregistrent des photos. Les autres outils ne gardent rien. "
                 "N'envoyez pas de données fiscales nominatives.")
-    st.page_link(P["signaler"], label="Signaler un site d'orpaillage", icon=":material/add_location_alt:")
