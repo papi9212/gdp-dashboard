@@ -7,10 +7,11 @@ from commun import (analyser, avant_apres, choisir, coins_du_fichier, colorer, g
 NOMS = ["Arrière-plan", "Bâti, routes et espaces aménagés", "Arbres, cultures et sol nu", "Herbe et pâturages", "Eau"]
 COULEURS = [[0, 0, 0], [222, 31, 7], [34, 140, 38], [160, 215, 90], [0, 69, 255]]
 
-titre("Occupation du sol", "Colorie une orthophoto en cinq classes.")
-st.warning("**Résultats peu fiables au Sénégal.** Ce modèle a appris sur des villes allemandes : à Dakar, il confond des rues avec de "
-           "la végétation, et la mer avec de l'herbe. Pour les maisons ou l'eau, utilisez les deux autres outils.", icon=":material/warning:")
-f = choisir("sol", ["Orthophoto"], ["ouakam_2022.jpg"], ("Voir ses erreurs sur Ouakam", "Ouakam, 2022"))
+titre("Occupation du sol", "Colorie une orthophoto en cinq classes.",
+      "- Modèle appris sur des villes allemandes, pas encore validé au Sénégal.\n"
+      "- À Dakar, il peut confondre des rues avec de la végétation, et la mer avec de l'herbe.\n"
+      "- Pour les maisons ou l'eau, utilisez plutôt les deux autres outils.")
+f = choisir("sol", ["Orthophoto"], ["ouakam_2022.jpg"], ("Essayer avec Ouakam, 2022", "Ouakam, 2022"))
 if f:
     image = lire_image(f[0])
     classes = analyser("sol.onnx", image)
