@@ -177,7 +177,7 @@ def _dossier(x, moi, pilote, tous):
         else:
             st.caption("Aucune intervention pour l'instant.")
         for i in inter:
-            with st.container(border=True):
+            with st.container(border=True, key=f"bloc_{i['id']}"):
                 st.markdown(f"**{_quand(i['quand'])}**, par {i['auteur']}" + (f", {i['surface']:g} ha".replace(".", ",") if i["surface"] is not None else ""))
                 st.text(i["texte"])
                 if i["photos"]:

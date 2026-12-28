@@ -1,11 +1,12 @@
 import streamlit as st
 
 from commun import EXEMPLES, SOURCE
+from decor import heros
 
 P = st.session_state.pages
-st.title("Voir le territoire changer, depuis le ciel")
-st.markdown("Trois outils qui lisent des images de drone et de satellite pour aider à suivre les constructions, "
-            "la côte et l'orpaillage au Sénégal. Chacun propose un résultat ; une personne le vérifie.")
+heros("Voir le Sénégal changer, depuis le ciel",
+      "Des images de drone et de satellite pour suivre les constructions, la côte et l'orpaillage. "
+      "Chaque outil propose un résultat ; une personne le vérifie.")
 CARTES = (
     ("maisons", "vignette_maisons.jpg", "Maisons et impôt foncier",
      "Repérer le bâti, mesurer des terrains, comparer deux dates et estimer l'impôt."),
@@ -14,7 +15,7 @@ CARTES = (
     ("orpaillage_vue", "vignette_orpaillage.jpg", "Orpaillage",
      "Chercher des indices sur une photo et préparer une fiche avec sa position."))
 for c, (page, image, nom, texte) in zip(st.columns(3), CARTES):
-    with c.container(border=True, height="stretch"):
+    with c.container(border=True, height="stretch", key="bloc_" + page):
         st.image(str(EXEMPLES / image), width="stretch")
         st.subheader(nom, anchor=False)
         st.write(texte)
@@ -27,7 +28,7 @@ for c, (page, nom, texte, lien, icone) in zip(st.columns(2), (
          "Signaler un site", ":material/add_location_alt:"),
         ("agent", "Vous êtes agent ?", "Le ministère confie chaque site à une brigade. La brigade ajoute ses photos, ses mesures et son rapport.",
          "Ouvrir l'espace agent", ":material/lock:"))):
-    with c.container(border=True, height="stretch"):
+    with c.container(border=True, height="stretch", key="bloc_" + page):
         st.markdown(f"**{nom}**")
         st.write(texte)
         st.page_link(P[page], label=lien, icon=icone)

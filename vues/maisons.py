@@ -93,7 +93,7 @@ with o1:
         if S.rect:
             x0, y0, x1, y1 = S.rect
             part = float((classes[y0:y1, x0:x1] == 0).mean())
-            with st.container(border=True):
+            with st.container(border=True, key="bloc_terrain"):
                 a, b, c = st.columns([1, 1, 2], vertical_alignment="bottom")
                 a.metric("Part bâtie du terrain", pourcent(part))
                 b.metric("Statut proposé", statut(part), help="Bâti à partir de 25 %, non bâti jusqu'à 10 %, incertain entre les deux. Seuils indicatifs.")

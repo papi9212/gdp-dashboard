@@ -40,7 +40,7 @@ else:
                "Utilisez des photos d'essai, pas une vraie dénonciation.", icon=":material/science:")
 
 if S.get("sig_code"):
-    with st.container(border=True):
+    with st.container(border=True, key="bloc_code"):
         st.subheader("Signalement enregistré", anchor=False)
         st.write("Notez ce code. C'est le seul moyen de suivre le signalement, et il ne révèle pas qui vous êtes.")
         st.code(S.sig_code, language=None)

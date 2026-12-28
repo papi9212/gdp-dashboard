@@ -17,7 +17,7 @@ def _brigade(nom):
 def _montrer_acces():
     if not S.get("nouveaux_acces"):
         return
-    with st.container(border=True):
+    with st.container(border=True, key="bloc_acces"):
         st.write("**Mots de passe provisoires.** Ils ne seront plus affichés : notez-les et donnez-les à chaque agent. "
                  "Chacun choisira le sien à la première connexion.")
         st.dataframe([{"Identifiant": i, "Mot de passe provisoire": m} for i, m in S.nouveaux_acces], hide_index=True)
