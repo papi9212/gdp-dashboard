@@ -31,7 +31,7 @@ def placer(pos, lieu):
     S.sig_pos, S.sig_lieu = pos, lieu
 
 
-titre("Signaler un site", "Envoyez une photo et l'emplacement d'un site d'orpaillage possible. Aucun nom ni numéro n'est demandé.")
+titre("Signaler un site", "Envoyez une photo et l'emplacement d'un site d'orpaillage ou d'une coupe de bois. Aucun nom ni numéro n'est demandé.")
 qui = base.destinataire()
 if qui and base.permanente():
     st.info(f"Les signalements sont reçus par : **{qui}**. En cas de danger immédiat, appelez d'abord les secours.", icon=":material/mark_email_read:")
@@ -140,7 +140,7 @@ if st.button("Envoyer le signalement", type="primary", icon=":material/send:", d
         st.error("Limite de cinq signalements atteinte pour cette visite.")
         st.stop()
     with st.spinner("Recherche d'indices et enregistrement…"):
-        trouves = detecter(floue, 0.25)
+        trouves = detecter(floue, 0.25) if nature != "Arbres coupés" else []  # ce modèle ne connaît que l'orpaillage
         try:
             code = base.ajouter(*S.sig_pos, S.sig_lieu, nature or "Autre", texte, [[n, round(s, 2)] for n, s, _ in trouves], jpeg(floue),
                                 jpeg(dessiner(floue, trouves)) if trouves else None)

@@ -1,4 +1,4 @@
-"""Application unique de la thèse : accueil, maisons et impôt, littoral, orpaillage, occupation du sol."""
+"""Application unique de la thèse : accueil, maisons et impôt, littoral, orpaillage, forêt, occupation du sol."""
 import streamlit as st
 
 import decor
@@ -10,6 +10,7 @@ P = {n: st.Page(f"vues/{n}.py", title=t, icon=i, default=n == "accueil") for n, 
     ("maisons", "Maisons et impôt foncier", ":material/holiday_village:"),
     ("mer", "Avancée de la mer", ":material/waves:"),
     ("orpaillage_vue", "Orpaillage", ":material/landscape:"),
+    ("bois", "Coupe de bois", ":material/forest:"),
     ("signaler", "Signaler un site", ":material/add_location_alt:"),
     ("agent", "Espace agent", ":material/lock:"),
     ("sol", "Occupation du sol", ":material/science:"))}
@@ -17,7 +18,7 @@ st.session_state.pages = P
 
 decor.fond()
 
-page = st.navigation({"": [P["accueil"]], "Applications": [P["maisons"], P["mer"], P["orpaillage_vue"]],
+page = st.navigation({"": [P["accueil"]], "Applications": [P["maisons"], P["mer"], P["orpaillage_vue"], P["bois"]],
                       "Signalements": [P["signaler"], P["agent"]], "Expérimental": [P["sol"]]})
 with st.sidebar:
     st.caption("Thèse de doctorat d'Ibrahima Diagne, École Supérieure Polytechnique, Université Cheikh Anta Diop, Dakar.")
