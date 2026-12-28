@@ -134,7 +134,7 @@ def _dossier(x, moi, pilote, tous):
             st.write(f"Priorité proposée : **{x['priorite']}**" + (f" ({', '.join(x['raisons'])})" if x["raisons"] else "") + ". À confirmer par un agent.")
             st.write(f"Service proposé : {service(x['nature'])}")
             st.write(f"Région : {x['region']}. Position : {x['lat']:.5f}, {x['lon']:.5f}")
-            if x["region"] in ("Kédougou", "Tambacounda") and "Arbres" not in x["nature"] and "Feu" not in x["nature"]:
+            if x["region"] in ("Kédougou", "Tambacounda") and x["nature"] not in ("Arbres coupés", "Feu de brousse", "Inondation"):
                 st.caption("Activité minière suspendue jusqu'au 30 juin 2027 à moins de 500 m de la rive gauche de la Falémé. Vérifiez la distance sur une carte officielle, "
                            "et si le site a un permis.")
             if x["lieu"]:

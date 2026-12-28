@@ -7,7 +7,7 @@ SECOURS = "gendarmerie **123** ou **800 00 20 20** (numéro vert), pompiers **18
 _MINES, _ENV, _BOIS = "Gendarmerie, service des mines", "Environnement (DREEC)", "Eaux et Forêts"
 NATURES = {"Puits ou trous": (":material/trip_origin:", _MINES), "Dragues ou machines": (":material/precision_manufacturing:", _MINES),
            "Eau trouble ou poissons morts": (":material/water_drop:", _ENV), "Produits chimiques": (":material/science:", _ENV),
-           "Arbres coupés": (":material/forest:", _BOIS), "Feu de brousse": (":material/local_fire_department:", _BOIS), "Autre": (":material/more_horiz:", "À déterminer")}
+           "Arbres coupés": (":material/forest:", _BOIS), "Feu de brousse": (":material/local_fire_department:", _BOIS), "Inondation": (":material/flood:", "Sapeurs-pompiers et commune"), "Autre": (":material/more_horiz:", "À déterminer")}
 _ANCIENNES = {"Machines ou matériel": _MINES, "Pollution de l'eau": _ENV}
 ORPAILLAGE = ("Puits ou trous", "Dragues ou machines", "Autre")
 TOUCHES = {"Eau de boisson": ":material/water_full:", "Jardins ou champs": ":material/potted_plant:", "Bétail": ":material/pets:", "Pêche": ":material/phishing:",

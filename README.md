@@ -48,3 +48,8 @@ Images d'exemple `foret_avant.png` et `foret_apres.png` tirées de [IndiaForestC
 
 `territoire.py` : régions (limites simplifiées de Natural Earth, `regions.json`), natures de signalement, service proposé et règle de priorité.
 `parcelles.py` : contrôle parcelle par parcelle (GeoTIFF et GeoJSON en EPSG:4326, champs `nicad` et `statut`). `exemples/parcelles_fictives.geojson` est entièrement inventé.
+
+### Inondations
+
+`modeles/inondation.onnx` : modèle `mer.onnx` réentraîné sur le jeu « Flood Area Segmentation » (Kaggle, faizalkarim, 290 images ; licence à vérifier avant tout usage commercial) et sur une partie de l'orthophoto de Yeumbeul.
+Images en double écartées entre entraînement (188), validation (36) et test (66). IoU de test : 0,72. Aucune de ces images n'est dans le dépôt.

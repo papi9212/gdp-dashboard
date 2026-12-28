@@ -31,7 +31,7 @@ def placer(pos, lieu):
     S.sig_pos, S.sig_lieu = pos, lieu
 
 
-titre("Signaler un site", "Envoyez une photo et l'emplacement d'un site d'orpaillage ou d'une coupe de bois. Aucun nom ni numéro n'est demandé.")
+titre("Signaler un site", "Envoyez une photo et l'emplacement d'un site d'orpaillage, d'une coupe de bois ou d'une inondation. Aucun nom ni numéro n'est demandé.")
 qui = base.destinataire()
 if qui and base.permanente():
     st.info(f"Les signalements sont reçus par : **{qui}**. En cas de danger immédiat, appelez d'abord les secours.", icon=":material/mark_email_read:")
