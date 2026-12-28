@@ -1,7 +1,13 @@
+import importlib
+
 import streamlit as st
 
+import mesures
+
 from commun import titre
-from mesures import BRUIT, FIABILITE, IMAGES_BRUIT, MARGE_INONDATION
+
+importlib.reload(mesures)  # l'hébergeur garde l'ancien fichier en mémoire après une mise à jour
+BRUIT, FIABILITE, IMAGES_BRUIT, MARGE_INONDATION = mesures.BRUIT, mesures.FIABILITE, mesures.IMAGES_BRUIT, mesures.MARGE_INONDATION
 
 titre("Fiabilité des outils", "Ce qui a été mesuré, sur combien d'images, et ce qu'on peut vraiment conclure.")
 st.subheader("Que valent les modèles ?", anchor=False)
