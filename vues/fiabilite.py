@@ -16,7 +16,7 @@ with a:
     st.caption("Ordre de grandeur : peu d'images, et des variations de lumière artificielles.")
 with b:
     st.subheader("Comment lire un résultat", anchor=False)
-    st.markdown(f"- **Zone inondée :** environ {MARGE_INONDATION} points d'erreur possible, dans 9 cas sur 10.\n"
+    st.markdown(f"- **Zone inondée :** environ {MARGE_INONDATION} points d'erreur possible, dans 9 cas sur 10, et davantage à Dakar.\n"
                 "- **Terrain « non bâti » :** assez fiable. **Terrain « bâti » :** à vérifier.\n"
                 "- **Score d'orpaillage :** il classe les indices, ce n'est pas une probabilité.\n"
                 "- **Aucune détection :** cela ne prouve jamais qu'il n'y a rien.\n"

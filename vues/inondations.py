@@ -9,7 +9,7 @@ from mesures import MARGE_INONDATION
 from outils import fichier_csv, position
 
 BLEU, ROUGE, CIEL = (20, 90, 220), (214, 30, 40), (120, 200, 230)
-LIMITES = ("Le modèle confond parfois l'eau avec du sable lisse, un toit clair ou une ombre. Il ne mesure ni la profondeur, ni le danger, et ne prévoit pas la crue. "
+LIMITES = ("Outil non fiable à Dakar pour l'instant. Le modèle confond parfois l'eau avec du sable lisse, un toit clair ou une ombre. Il ne mesure ni la profondeur, ni le danger, et ne prévoit pas la crue. "
            "Une personne doit vérifier chaque zone avant toute décision.")
 S = st.session_state
 
@@ -17,9 +17,12 @@ titre("Inondations", "Ajoutez une photo aérienne prise pendant l'inondation. L'
       "- Modèle U-Net (ResNet34) : le modèle « Avancée de la mer » de la thèse, réentraîné sur 188 photos d'inondations et sur une partie de Yeumbeul.\n"
       "- Sur 66 photos jamais vues (plusieurs pays) : IoU de 0,72 (marge à 95 % : 0,67 à 0,76). Une photo sur cinq est mal analysée. Le modèle « mer » d'origine n'obtenait que 0,12.\n"
       "- À Yeumbeul, sur la partie gardée pour le test : 83 % de l'eau annoncée est vraie, et 61 % de l'eau libre est trouvée. Une seule image, et l'eau sous les plantes est manquée.\n"
+      "- À Médina Gounass (Dakar), sur une orthophoto jamais vue : IoU de 0,09 seulement. Une grande route sèche est prise pour de l'eau et un étang sur deux est manqué.\n"
       "- **Vues très rapprochées** (quelques toits seulement) : résultats faux. Utilisez une image qui montre au moins un pâté de maisons.\n"
       "- Les maisons viennent du modèle « Maisons » de la thèse, qui se trompe aussi.\n"
       f"- {LIMITES}")
+st.warning("**Pas fiable à Dakar pour l'instant.** Sur une image de Médina Gounass, l'outil a pris une route de sable sèche pour de l'eau et manqué un étang. "
+           "Comparez toujours le résultat avec l'image d'origine.", icon=":material/warning:")
 a, b = st.columns(2)
 f1 = a.file_uploader("Image pendant l'inondation", FORMATS, key="ino_f1")
 f0 = b.file_uploader("Même zone avant l'inondation (facultatif)", FORMATS, key="ino_f0", help="Permet de ne pas compter l'eau déjà là : mer, fleuve, bassin.")
@@ -92,7 +95,7 @@ with haut:
     c[1].metric("Zones d'eau séparées", int(n), border=True)
     if dessus:
         c[2].metric("Bâti au bord de l'eau", pourcent(part), border=True, help="Part du bâti visible située tout près de l'eau. Ordre de grandeur seulement.")
-    st.caption(f"Marge d'erreur de la zone inondée : environ {MARGE_INONDATION} points en plus ou en moins, dans 9 cas sur 10 (66 photos de test). C'est un ordre de grandeur, pas une mesure.")
+    st.caption(f"Marge d'erreur de la zone inondée : environ {MARGE_INONDATION} points en plus ou en moins, dans 9 cas sur 10 (66 photos de test, plusieurs pays). L'erreur peut être plus grande à Dakar. C'est un ordre de grandeur, pas une mesure.")
     avant_apres(i1, carte, "Image", "Eau repérée", "ino_g")
     legende(["Inondé"] + (["Eau déjà là avant"] if f0 else []) + (["Bâti au bord de l'eau"] if dessus else []),
             [BLEU] + ([CIEL] if f0 else []) + ([ROUGE] if dessus else []))
@@ -103,7 +106,7 @@ with haut:
     a, b, c = st.columns(3)
     with a:
         rapport("rapport_inondation.pdf", "Zones inondées", ([(i0, "Avant")] if f0 else []) + [(i1, "Pendant"), (carte, "Bleu = inondé" + (", rouge = bâti proche" if dessus else ""))],
-                [("Zone inondée", pourcent(float(crue.mean())) + (f" ({hectares(crue.sum())})" if ha else "")), ("Marge d'erreur", f"environ {MARGE_INONDATION} points"), ("Zones d'eau séparées", int(n))]
+                [("Zone inondée", pourcent(float(crue.mean())) + (f" ({hectares(crue.sum())})" if ha else "")), ("Marge d'erreur", f"environ {MARGE_INONDATION} points, peut-être plus à Dakar"), ("Zones d'eau séparées", int(n))]
                 + ([("Bâti au bord de l'eau", pourcent(part))] if dessus else [])
                 + [(f"Zone {x['N°']}", x["Part de l'image"] + (f", {x['Latitude']:.5f}, {x['Longitude']:.5f}" if coins else "")) for x in lignes[:9]], LIMITES, "ino_pdf")
     b.download_button("Carte (PNG)", png(carte), "inondation.png", "image/png", on_click="ignore", width="stretch")

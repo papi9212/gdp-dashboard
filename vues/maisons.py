@@ -39,6 +39,7 @@ def tracer(image, terrains, rect):
 titre("Maisons et impôt foncier", "Repérez le bâti sur une image, mesurez des terrains, puis comparez deux dates.",
       "- Modèle U-Net (ResNet34), deux classes : bâti et non bâti. IoU moyen d'environ 0,75 en validation, sur peu d'images.\n"
       "- Sur l'orthophoto de drone de Yeumbeul, l'IoU des maisons est plus faible : environ 0,50. Des rues de sable y sont prises pour des maisons.\n"
+      "- Sur une orthophoto de Médina Gounass jamais vue : IoU d'environ 0,69. Environ un tiers des rues y est vu bâti.\n"
       "- Sur 500 petits carrés de Yeumbeul : « Non bâti » est juste à 96 %, « Bâti » seulement à 70 % (75 % en mode drone).\n"
       f"- {LIMITES}")
 o1, o2, o4, o3 = st.tabs(["Repérer le bâti", "Comparer deux dates", "Contrôler des parcelles", "Estimer l'impôt"])
