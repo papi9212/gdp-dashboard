@@ -56,5 +56,10 @@ Images en double écartées entre entraînement (188), validation (36) et test (
 
 ### Suivi dans le temps
 
-`vues/suivi.py` et `suivis.py` : 2 à 8 images datées d'un même lieu, courbe, carte des changements par période, fichier de suivi (CSV) à recharger plus tard.
+`vues/suivi.py` et `evolution.py` : 2 à 8 images datées d'un même lieu, courbe, carte des changements par période, fichier de suivi (CSV) à recharger plus tard.
 Un agent connecté peut enregistrer le lieu (table `lieux_suivis`) ; une brigade voit seulement ses lieux.
+
+### Marges d'erreur
+
+`mesures.py` réunit les marges mesurées, affichées dans `vues/fiabilite.py`. Bruit : écart-type de la part mesurée sur 8 variantes d'une même image (lumière, teinte, cadrage, compression), puis 1,96 x racine(2) x écart-type.
+Harmoniser les couleurs entre deux dates a été essayé et rejeté : cela effaçait une vraie coupe de bois (IoU de 0,94 à 0).

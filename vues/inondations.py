@@ -5,6 +5,7 @@ from scipy import ndimage
 
 from commun import (FORMATS, analyser, avant_apres, coins_du_fichier, deux_images, geotiff, legende, lire_image, png, pourcent, rapport,
                     saisir_coins, surface_pixel, titre)
+from mesures import MARGE_INONDATION
 from outils import fichier_csv, position
 
 BLEU, ROUGE, CIEL = (20, 90, 220), (214, 30, 40), (120, 200, 230)
@@ -14,7 +15,7 @@ S = st.session_state
 
 titre("Inondations", "Ajoutez une photo aérienne prise pendant l'inondation. L'outil colorie l'eau et, vue d'en haut, les maisons touchées.",
       "- Modèle U-Net (ResNet34) : le modèle « Avancée de la mer » de la thèse, réentraîné sur 188 photos d'inondations et sur une partie de Yeumbeul.\n"
-      "- Sur 66 photos jamais vues (plusieurs pays) : IoU de 0,72. Le modèle « mer » d'origine n'obtenait que 0,12.\n"
+      "- Sur 66 photos jamais vues (plusieurs pays) : IoU de 0,72 (marge à 95 % : 0,67 à 0,76). Une photo sur cinq est mal analysée. Le modèle « mer » d'origine n'obtenait que 0,12.\n"
       "- À Yeumbeul, sur la partie gardée pour le test : 83 % de l'eau annoncée est vraie, et 61 % de l'eau libre est trouvée. Une seule image, et l'eau sous les plantes est manquée.\n"
       "- **Vues très rapprochées** (quelques toits seulement) : résultats faux. Utilisez une image qui montre au moins un pâté de maisons.\n"
       "- Les maisons viennent du modèle « Maisons » de la thèse, qui se trompe aussi.\n"
@@ -91,6 +92,7 @@ with haut:
     c[1].metric("Zones d'eau séparées", int(n), border=True)
     if dessus:
         c[2].metric("Bâti au bord de l'eau", pourcent(part), border=True, help="Part du bâti visible située tout près de l'eau. Ordre de grandeur seulement.")
+    st.caption(f"Marge d'erreur de la zone inondée : environ {MARGE_INONDATION} points en plus ou en moins, dans 9 cas sur 10 (66 photos de test). C'est un ordre de grandeur, pas une mesure.")
     avant_apres(i1, carte, "Image", "Eau repérée", "ino_g")
     legende(["Inondé"] + (["Eau déjà là avant"] if f0 else []) + (["Bâti au bord de l'eau"] if dessus else []),
             [BLEU] + ([CIEL] if f0 else []) + ([ROUGE] if dessus else []))
@@ -101,7 +103,7 @@ with haut:
     a, b, c = st.columns(3)
     with a:
         rapport("rapport_inondation.pdf", "Zones inondées", ([(i0, "Avant")] if f0 else []) + [(i1, "Pendant"), (carte, "Bleu = inondé" + (", rouge = bâti proche" if dessus else ""))],
-                [("Zone inondée", pourcent(float(crue.mean())) + (f" ({hectares(crue.sum())})" if ha else "")), ("Zones d'eau séparées", int(n))]
+                [("Zone inondée", pourcent(float(crue.mean())) + (f" ({hectares(crue.sum())})" if ha else "")), ("Marge d'erreur", f"environ {MARGE_INONDATION} points"), ("Zones d'eau séparées", int(n))]
                 + ([("Bâti au bord de l'eau", pourcent(part))] if dessus else [])
                 + [(f"Zone {x['N°']}", x["Part de l'image"] + (f", {x['Latitude']:.5f}, {x['Longitude']:.5f}" if coins else "")) for x in lignes[:9]], LIMITES, "ino_pdf")
     b.download_button("Carte (PNG)", png(carte), "inondation.png", "image/png", on_click="ignore", width="stretch")

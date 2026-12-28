@@ -67,7 +67,7 @@ def afficher(moi):
                      format_func=lambda s: f"{s} : {sum(x['statut'] == s for x in tous)}")
     b, r, d = st.columns(3, gap="large")
     regs = r.multiselect("Région", sorted({x["region"] for x in tous}), placeholder="Toutes")
-    mini = b.slider("Indice minimum du modèle", 0, 100, 0, 5, format="%d %%",
+    mini = b.slider("Score minimum du modèle", 0, 100, 0, 5,
                     help="Score du meilleur indice trouvé sur la photo. À 0, les photos sans aucun indice restent visibles.")
     noms = d.multiselect("Brigade", [AUCUNE] + base.brigades(), placeholder="Toutes") if pilote else []
     vus = [x for x in tous if x["statut"] in choix and _indice(x) * 100 >= mini and (not regs or x["region"] in regs) and (not noms or (x["brigade"] or AUCUNE) in noms)]
@@ -95,7 +95,7 @@ def afficher(moi):
     with st.expander("Voir la liste", icon=":material/list:"):
         lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Priorité proposée": x["priorite"], "Statut": x["statut"], "Région": x["region"], "Brigade": x["brigade"] or AUCUNE,
                    "Nature": x["nature"], "Touché": ", ".join(x["touches"]), "Service proposé": service(x["nature"]),
-                   "Indice du modèle (%)": round(_indice(x) * 100), "Latitude": x["lat"], "Longitude": x["lon"], "Fictif": "oui" if x["fictif"] else ""} for x in vus]
+                   "Score du modèle (sur 100)": round(_indice(x) * 100), "Latitude": x["lat"], "Longitude": x["lon"], "Fictif": "oui" if x["fictif"] else ""} for x in vus]
         st.dataframe(lignes, hide_index=True)
         st.download_button("Télécharger la liste (CSV)", fichier_csv(lignes), "sites.csv", "text/csv", on_click="ignore")
 
@@ -141,7 +141,7 @@ def _dossier(x, moi, pilote, tous):
                 st.caption(x["lieu"])
             st.link_button("Itinéraire vers le site", f"https://www.google.com/maps/dir/?api=1&destination={x['lat']},{x['lon']}", icon=":material/directions:")
             st.text(x["description"] or "Aucune précision donnée.")
-            st.write("Indices du modèle : " + (", ".join(f"{n} ({s * 100:.0f} %)" for n, s in x["indices"][:6]) or "aucun, ce qui ne prouve rien") + ".")
+            st.write("Indices du modèle : " + (", ".join(f"{n} ({s * 100:.0f} / 100)" for n, s in x["indices"][:6]) or "aucun, ce qui ne prouve rien") + ".")
             st.write(f"Brigade : {x['brigade'] or AUCUNE}")
             if x["pres"]:
                 st.info(f"À moins de 1 km : {', '.join(x['pres'][:5])}. Il peut s'agir du même site.")
@@ -226,7 +226,7 @@ def _dossier(x, moi, pilote, tous):
         rapport(f"dossier_{code}.pdf", f"Dossier du site {code}" + (" (fictif)" if x["fictif"] else ""), ims,
                 [("Reçu le (heure de Dakar)", _quand(x["recu"])), ("Latitude, longitude", f"{x['lat']:.5f}, {x['lon']:.5f}"), ("Nature", x["nature"]), ("Touché", ", ".join(x["touches"]) or "non précisé"),
                  ("Priorité proposée", x["priorite"]), ("Service proposé", service(x["nature"])), ("Région", x["region"]), ("Statut", x["statut"]),
-                 ("Brigade", x["brigade"] or AUCUNE), ("Meilleur indice du modèle", f"{_indice(x) * 100:.0f} %" if x["indices"] else "aucun"),
+                 ("Brigade", x["brigade"] or AUCUNE), ("Meilleur score du modèle", f"{_indice(x) * 100:.0f} / 100" if x["indices"] else "aucun"),
                  ("Dernière surface estimée", f"{surf[-1]['surface']:g} ha".replace(".", ",") if surf else "non mesurée"), ("Interventions", len(inter))],
                 LIMITES, "pdf" + code,
                 [(n, rap[g]["texte"]) for g, n in (("brigade", "Rapport de la brigade"), ("ministère", "Rapport du ministère")) if g in rap]

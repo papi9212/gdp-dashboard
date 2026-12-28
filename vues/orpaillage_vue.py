@@ -11,7 +11,7 @@ from detection import CLASSES, chercher_lieu, detecter, gps_photo
 from outils import fichier_csv, position
 
 LIMITES = ("En validation, le modèle trouve environ 4 indices sur 10 : une image sans détection ne prouve pas l'absence d'orpaillage. "
-           "Il donne aussi de fausses alertes. Une personne doit confirmer chaque indice avant tout signalement.")
+           "Le score n'est pas une probabilité : un simple dessin a obtenu 94 sur 100. Une personne doit confirmer chaque indice avant tout signalement.")
 
 def placer(position, lieu):
     st.session_state.position, st.session_state.lieu = position, lieu
@@ -43,7 +43,7 @@ if not fichier:
 st.subheader("2. Les indices", anchor=False)
 a, b = st.columns(2)
 choix = a.pills("Indices à chercher", CLASSES, selection_mode="multi", default=CLASSES)
-seuil = b.slider("Confiance minimale", 0.05, 0.95, 0.25, 0.05, help="Plus haut : moins de fausses alertes, mais plus d'indices manqués.")
+seuil = b.slider("Score minimal", 0.05, 0.95, 0.25, 0.05, help="Ce score classe les indices ; ce n'est pas une probabilité. Plus haut : moins de fausses alertes, mais plus d'indices manqués.")
 zone_indices = st.container()
 image = lire_image(fichier)
 h, w = image.shape[:2]
@@ -108,11 +108,11 @@ with zone_indices:
         dessin.text((x + 4, y + 2), texte, fill=(255, 255, 255), font_size=taille)
     c = st.columns(3)
     c[0].metric("Indices trouvés", len(trouves), border=True)
-    c[1].metric("Confiance la plus haute", f"{max(s for _, s, _ in trouves) * 100:.0f} %" if trouves else "Aucune", border=True)
+    c[1].metric("Meilleur score", f"{max(s for _, s, _ in trouves) * 100:.0f} / 100" if trouves else "Aucune", border=True)
     c[2].metric("Position", "Connue" if pos else "À préciser", border=True)
     st.image(rendu, width="stretch" if image.shape[1] > 700 else "content")
     if not trouves:
-        st.info("Aucun indice trouvé. Cela ne prouve pas l'absence d'orpaillage : baissez la confiance minimale ou essayez une image plus nette.")
+        st.info("Aucun indice trouvé. Cela ne prouve pas l'absence d'orpaillage : baissez le score minimal ou essayez une image plus nette.")
     if trouves:
         if not pos:
             st.warning("Aucun lieu choisi : indiquez-le plus bas, sinon la position restera vide dans la fiche.")
@@ -121,15 +121,15 @@ with zone_indices:
             p = points[k] if coins else pos
             lignes.append({"Latitude": round(p[0], 6) if p else "", "Longitude": round(p[1], 6) if p else "",
                            "Position": "de l'indice" if coins else "du lieu signalé" if p else "", "Lieu": lieu if p else "",
-                           "Indice": n, "Confiance": round(s, 2), "x1": q[0], "y1": q[1], "x2": q[2], "y2": q[3]}
+                           "Indice": n, "Score": round(s, 2), "x1": q[0], "y1": q[1], "x2": q[2], "y2": q[3]}
                           | ({"Coins de l'image (lat lon)": " | ".join(f"{a:.6f} {b:.6f}" for a, b in coins), "SCR": "EPSG:4326"} if coins else {}))
-        st.dataframe([{"Indice": l["Indice"], "Confiance": f"{l['Confiance'] * 100:.0f} %", "Latitude": str(l["Latitude"]),
+        st.dataframe([{"Indice": l["Indice"], "Score (sur 100)": round(l["Score"] * 100), "Latitude": str(l["Latitude"]),
                        "Longitude": str(l["Longitude"]), "Position": l["Position"]} for l in lignes], hide_index=True)
         a, b, c = st.columns(3)
         with a:
             rapport("fiche_orpaillage.pdf", "Indices possibles d'orpaillage", [(rendu, "Indices encadrés en rouge")],
                     [("Lieu", lieu if pos else "non précisé"), ("Latitude, longitude", f"{pos[0]:.5f}, {pos[1]:.5f}" if pos else "non précisées")]
-                    + [(f"Indice {k} : {l['Indice']}", f"confiance {l['Confiance'] * 100:.0f} %") for k, l in enumerate(lignes[:11], 1)], LIMITES, "orp_pdf")
+                    + [(f"Indice {k} : {l['Indice']}", f"score {l['Score'] * 100:.0f} / 100") for k, l in enumerate(lignes[:11], 1)], LIMITES, "orp_pdf")
         b.download_button("Liste (CSV)", fichier_csv(lignes), "detections.csv", "text/csv", on_click="ignore", width="stretch")
         c.download_button("Image annotée (PNG)", png(np.array(rendu)), "detections.png", "image/png", on_click="ignore", width="stretch")
     st.page_link(st.session_state.pages["signaler"], label="Envoyer un signalement aux agents", icon=":material/add_location_alt:")

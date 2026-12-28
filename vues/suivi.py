@@ -4,15 +4,17 @@ import numpy as np
 import streamlit as st
 from PIL import Image
 
-import suivis
+import evolution as suivis
 from commun import FORMATS, Exemple, avant_apres, coins_du_fichier, legende, lire_image, png, pourcent, rapport, surface_pixel, titre
-from suivis import THEMES
+from evolution import THEMES
+from mesures import BRUIT
 
 S = st.session_state
 MAXI = 8
 titre("Suivi dans le temps", "Ajoutez plusieurs images du même lieu, prises à des dates différentes. L'outil trace l'évolution et montre où et quand ça a changé.",
       "- Chaque image est analysée par le modèle du thème choisi. Les limites de chaque outil s'appliquent aussi ici.\n"
-      "- **Une petite variation ne veut rien dire :** le modèle, la lumière, la saison ou la marée peuvent faire bouger la mesure de quelques points.\n"
+      f"- **Bruit du modèle :** la même image avec une lumière un peu différente peut faire bouger la mesure. Écart minimal pour conclure : "
+      + ", ".join(f"{t.lower()} {b} points" for t, b in BRUIT.items()) + ". Estimé sur 2 à 9 images par thème : c'est un ordre de grandeur.\n"
       "- Les images doivent avoir exactement le même cadrage.\n"
       "- Rien n'est gardé sur cette page. Téléchargez le fichier de suivi pour continuer plus tard.")
 theme = st.segmented_control("Que voulez-vous suivre ?", list(THEMES), default="Mer et eau" if "suivi_theme" not in S else None, key="suivi_theme") or "Mer et eau"
@@ -99,9 +101,11 @@ b.metric(f"{nom_mesure}, {serie[-1]['date'].year}", pourcent(serie[-1]["part"]),
 c.metric("Évolution", f"{v1 - v0:+.1f} point".replace(".", ",") + ("s" if abs(v1 - v0) >= 2 else ""), border=True)
 phrase = suivis.resume(theme, serie)
 st.write(phrase)
-suivis.courbe(serie, nom_mesure)
-if abs(v1 - v0) < 3:
-    st.caption("Variation faible : elle peut venir du modèle ou des images plutôt que du terrain.")
+suivis.courbe(serie, theme)
+st.caption(suivis.EXPLICATION)
+if suivis.conclusion(theme, serie) == "bruit":
+    st.info("Le chiffre global ne prouve rien, mais la carte peut quand même montrer un vrai changement : une grande zone d'un seul bloc est plus crédible que des petites taches.",
+            icon=":material/lightbulb:")
 
 pdf = []
 if len(images) > 1:
@@ -144,7 +148,7 @@ if pdf:
     with b:
         rapport("rapport_suivi.pdf", f"Suivi : {lieu or 'lieu non précisé'} ({theme.lower()})", pdf,
                 [(f"{m['date']:%d/%m/%Y}", pourcent(m["part"]) + (f" ({m['hectares']:.1f} ha)".replace(".", ",") if m["hectares"] is not None else "")) for m in serie[-12:]],
-                limite + " Une variation de quelques points peut venir du modèle ou des images. À vérifier sur le terrain.", "suivi_pdf", [("Évolution", phrase.replace("**", ""))])
+                limite + f" En dessous de {BRUIT[theme]} points d'écart, on ne peut pas conclure. À vérifier sur le terrain.", "suivi_pdf", [("Évolution", phrase.replace("**", ""))])
     c.download_button("Carte d'évolution (PNG)", png(carte), "evolution.png", "image/png", on_click="ignore", width="stretch")
 try:
     moi = suivis.agent_connecte()

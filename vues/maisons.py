@@ -7,6 +7,7 @@ from commun import (analyser, avant_apres, carte_changements, choisir, coins_du_
                     nombre, png, pourcent, rapport, saisir_coins, superposer, titre)
 from fiscalite import page_impot
 from outils import fichier_csv, largeur_metres, liste_terrains
+from mesures import BRUIT
 from parcelles import page_parcelles
 
 NOMS = ["Bâti", "Non bâti"]
@@ -38,6 +39,7 @@ def tracer(image, terrains, rect):
 titre("Maisons et impôt foncier", "Repérez le bâti sur une image, mesurez des terrains, puis comparez deux dates.",
       "- Modèle U-Net (ResNet34), deux classes : bâti et non bâti. IoU moyen d'environ 0,75 en validation, sur peu d'images.\n"
       "- Sur l'orthophoto de drone de Yeumbeul, l'IoU des maisons est plus faible : environ 0,50. Des rues de sable y sont prises pour des maisons.\n"
+      "- Sur 500 petits carrés de Yeumbeul : « Non bâti » est juste à 96 %, « Bâti » seulement à 70 % (75 % en mode drone).\n"
       f"- {LIMITES}")
 o1, o2, o4, o3 = st.tabs(["Repérer le bâti", "Comparer deux dates", "Contrôler des parcelles", "Estimer l'impôt"])
 
@@ -144,6 +146,9 @@ with o2:
         c[2].metric("Évolution", f"{(p2 - p1) * 100:+.1f} pt".replace(".", ","), border=True)
         r1, r2 = superposer(i1, s1, COULEURS, [0]), superposer(i2, s2, COULEURS, [0])
         carte = carte_changements(i2, s1, s2, COULEURS)
+        if abs(p2 - p1) * 100 <= BRUIT["Maisons"]:
+            st.info(f"**Cet écart ne suffit pas pour conclure.** Le modèle peut varier de {BRUIT['Maisons']} points même quand rien ne change. "
+                    "Regardez la carte et vérifiez sur place.", icon=":material/lightbulb:")
         vue = st.segmented_control("Vue", ["Bâti", "Images", "Changements"], default="Bâti", key="bati_vue", label_visibility="collapsed") or "Bâti"
         if vue == "Bâti":
             avant_apres(r1, r2, "Avant", "Après", "bati_g2")

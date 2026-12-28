@@ -17,6 +17,7 @@ else:
     st.dataframe([{"Ce qui a été vu": n} | {s: sum(k for m, t, _, k in lignes if m == n and t == s) for s in base.STATUTS} for n in sorted({l[0] for l in lignes})], hide_index=True)
     f = sum(l[3] for l in lignes if l[2])
     st.caption((f"Dont {f} cas fictif{'s' if f > 1 else ''} pour la démonstration. " if f else "") + "Aucune position ni date n'est publiée, pour protéger ceux qui signalent.")
+    st.caption("Ces nombres comptent des signalements, pas des sites : plus de messages peut vouloir dire plus d'habitants informés, pas plus de dégâts. Un même site peut être signalé plusieurs fois.")
 a, b = st.columns(2, gap="large")
 with a:
     st.subheader("Vos données", anchor=False)

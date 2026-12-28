@@ -46,7 +46,7 @@ def controler(classes, geo, coins, statut):
         num, dec = _lire(f.get("properties"), "nicad", "numero", "id") or str(k), _declare(_lire(f.get("properties"), "statut", "declare", "usage"))
         ligne = {"NICAD ou numéro": num, "Déclaré": dec or "Inconnu"}
         if x0 < -2 or y0 < -2 or x1 > w + 3 or y1 > h + 3:
-            lignes.append(ligne | {"Vu sur l'image": "", "Part bâtie": "", "Avis": "Hors de l'image"})
+            lignes.append(ligne | {"Vu sur l'image": "", "Part bâtie": "", "Avis": "Hors de l'image", "Fiabilité": ""})
             formes.append(None)
             continue
         m = Image.new("1", (int(x1 - x0), int(y1 - y0)))
@@ -58,13 +58,13 @@ def controler(classes, geo, coins, statut):
         ys, xs = np.nonzero(m)
         ys, xs = np.clip(ys + y0, 0, h - 1), np.clip(xs + x0, 0, w - 1)
         if len(ys) < 30:
-            lignes.append(ligne | {"Vu sur l'image": "", "Part bâtie": "", "Avis": "Trop petite sur l'image"})
+            lignes.append(ligne | {"Vu sur l'image": "", "Part bâtie": "", "Avis": "Trop petite sur l'image", "Fiabilité": ""})
             formes.append(None)
             continue
         part = float((classes[ys, xs] == 0).mean())
         vu = statut(part)
         avis = "Incertain" if vu == "Incertain" else "Sans déclaration" if not dec else "Cohérent" if vu == dec else "À contrôler"
-        lignes.append(ligne | {"Vu sur l'image": vu, "Part bâtie": pourcent(part), "Avis": avis})
+        lignes.append(ligne | {"Vu sur l'image": vu, "Part bâtie": pourcent(part), "Avis": avis, "Fiabilité": {"Non bâti": "Bonne", "Bâti": "Moyenne"}.get(vu, "Faible")})
         formes.append((polys, avis))
     return lignes, formes
 
@@ -140,4 +140,6 @@ def page_parcelles(statut, limites):
                 limites, "parc_pdf")
     b.download_button("Liste de visite (CSV)", fichier_csv([l | {"Constaté sur place": ""} for l in lignes]), "controle_parcelles.csv", "text/csv", on_click="ignore", width="stretch")
     c.download_button("Carte (PNG)", png(rendu), "controle_parcelles.png", "image/png", on_click="ignore", width="stretch")
+    st.info("**Sur 100 terrains vraiment vides, le modèle peut en voir 25 à 40 comme bâtis** (mesuré sur une seule image de Yeumbeul). "
+            "Une parcelle déclarée « non bâti » et vue « bâti » doit donc toujours être visitée. À l'inverse, « non bâti » est juste dans 96 % des cas.", icon=":material/lightbulb:")
     st.caption("Le modèle confond parfois le sable et les maisons : une parcelle « à contrôler » est une visite à prévoir, pas une fraude. " + limites)
