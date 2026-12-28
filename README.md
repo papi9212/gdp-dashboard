@@ -53,3 +53,8 @@ Images d'exemple `foret_avant.png` et `foret_apres.png` tirées de [IndiaForestC
 
 `modeles/inondation.onnx` : modèle `mer.onnx` réentraîné sur le jeu « Flood Area Segmentation » (Kaggle, faizalkarim, 290 images ; licence à vérifier avant tout usage commercial) et sur une partie de l'orthophoto de Yeumbeul.
 Images en double écartées entre entraînement (188), validation (36) et test (66). IoU de test : 0,72. Aucune de ces images n'est dans le dépôt.
+
+### Suivi dans le temps
+
+`vues/suivi.py` et `suivis.py` : 2 à 8 images datées d'un même lieu, courbe, carte des changements par période, fichier de suivi (CSV) à recharger plus tard.
+Un agent connecté peut enregistrer le lieu (table `lieux_suivis`) ; une brigade voit seulement ses lieux.

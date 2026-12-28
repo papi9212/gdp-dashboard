@@ -18,6 +18,11 @@ CARTES = (
      "Chercher des indices sur une photo et préparer une fiche avec sa position."),
     ("bois", "vignette_bois.jpg", "Coupe de bois",
      "Comparer deux images d'une forêt et voir où la végétation a disparu."))
+with st.container(border=True, key="bloc_suivi"):
+    a, b = st.columns([4, 1], vertical_alignment="center")
+    a.markdown("**Suivre un lieu dans le temps.** Plusieurs dates, une courbe et une carte qui montre quand chaque zone a changé.")
+    b.page_link(P["suivi"], label="Commencer", icon=":material/timeline:")
+
 cases = [*st.columns(3), *st.columns(3)]
 for c, (page, image, nom, texte) in zip(cases, CARTES):
     with c.container(border=True, height="stretch", key="bloc_" + page):

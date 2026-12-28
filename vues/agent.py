@@ -5,6 +5,7 @@ import streamlit as st
 import donnees as base
 import gestion_comptes as comptes
 import dossiers as sites
+import suivis
 from commun import titre
 
 S = st.session_state
@@ -87,10 +88,12 @@ try:
     if moi["provisoire"]:
         choisir_mot_de_passe(moi, True)
         st.stop()
-    pages = ["Sites", "Comptes", "Activité"] if moi["role"] == "admin" else ["Sites", "Mon mot de passe"]
+    pages = ["Sites", "Lieux suivis", "Comptes", "Activité"] if moi["role"] == "admin" else ["Sites", "Lieux suivis", "Mon mot de passe"]
     page = st.segmented_control("Rubrique", pages, default="Sites", key="rubrique_" + moi["role"], label_visibility="collapsed") or "Sites"
     if page == "Sites":
         sites.afficher(moi)
+    elif page == "Lieux suivis":
+        suivis.page_agents(moi)
     elif page == "Comptes":
         comptes.gerer(moi)
     elif page == "Activité":
