@@ -34,6 +34,7 @@ def date_du_nom(nom):
     return None
 
 
+@st.cache_data(max_entries=16, show_spinner=False)
 def mesurer(theme, image):
     """Vrai où l'élément suivi est présent."""
     h, w = image.shape[:2]
