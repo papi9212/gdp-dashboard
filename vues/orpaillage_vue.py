@@ -132,5 +132,6 @@ with zone_indices:
                     + [(f"Indice {k} : {l['Indice']}", f"score {l['Score'] * 100:.0f} / 100") for k, l in enumerate(lignes[:11], 1)], LIMITES, "orp_pdf")
         b.download_button("Liste (CSV)", fichier_csv(lignes), "detections.csv", "text/csv", on_click="ignore", width="stretch")
         c.download_button("Image annotée (PNG)", png(np.array(rendu)), "detections.png", "image/png", on_click="ignore", width="stretch")
-    st.page_link(st.session_state.pages["signaler"], label="Envoyer un signalement aux agents", icon=":material/add_location_alt:")
+    if not st.session_state.get("agent"):
+        st.page_link(st.session_state.pages["signaler"], label="Envoyer un signalement aux agents", icon=":material/add_location_alt:")
     st.caption(LIMITES)

@@ -44,24 +44,13 @@ if S.get("sig_code"):
         st.subheader("Signalement enregistré", anchor=False)
         st.write("Notez ce code. C'est le seul moyen de suivre le signalement, et il ne révèle pas qui vous êtes.")
         st.code(S.sig_code, language=None)
+        st.page_link(S.pages["mon_signalement"], label="Suivre ce signalement", icon=":material/search:")
         if st.button("Faire un autre signalement"):
             for k in [k for k in S if k.startswith("sig_")]:
                 del S[k]
             st.rerun()
     st.stop()
 
-with st.expander("Suivre un signalement avec son code", icon=":material/search:"):
-    with st.form("suivi", border=False):
-        code = st.text_input("Code de suivi", max_chars=12)
-        if st.form_submit_button("Voir le statut") and code.strip():
-            r = base.suivre(code)
-            if r:
-                st.success(f"Statut : {r[0]}")
-                if r[1]:
-                    st.write("Réponse des agents :")
-                    st.text(r[1])
-            else:
-                st.error("Code inconnu. Vérifiez les lettres et les chiffres.")
 with st.expander("Votre sécurité", icon=":material/shield:"):
     st.markdown("- Ne prenez aucun risque pour une photo, et ne vous approchez pas du site.\n"
                 "- L'application n'enregistre ni votre nom, ni votre numéro, ni votre position, seulement celle du site que vous choisissez.\n"

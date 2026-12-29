@@ -122,5 +122,6 @@ with haut:
         c.download_button("Liste des zones (CSV)", fichier_csv(lignes), "zones_inondees.csv", "text/csv", on_click="ignore", width="stretch")
     if coins:
         b.download_button("Carte pour SIG (GeoTIFF)", geotiff(carte, coins), "inondation.tif", "image/tiff", on_click="ignore", width="stretch")
-    st.page_link(S.pages["signaler"], label="Envoyer un signalement aux agents", icon=":material/add_location_alt:")
+    if not st.session_state.get("agent"):
+        st.page_link(S.pages["signaler"], label="Envoyer un signalement aux agents", icon=":material/add_location_alt:")
     st.caption(LIMITES)
