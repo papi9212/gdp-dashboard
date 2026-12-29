@@ -104,3 +104,18 @@ def oublier(code):
     _preparer()
     with base.moteur().begin() as c:
         c.execute(VIDEOS.delete().where(VIDEOS.c.code == code))
+
+
+def images_par_seconde(octets):
+    """[(seconde, image RGB)] : une image par seconde de la vidéo enregistrée."""
+    with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+        f.write(octets)
+        f.flush()
+        v = cv2.VideoCapture(f.name)
+        pas, n, r = max(1, round(v.get(cv2.CAP_PROP_FPS) or 15)), 0, []
+        while len(r) < DUREE and (lu := v.read())[0]:
+            if n % pas == 0:
+                r.append((n // pas, cv2.cvtColor(lu[1], cv2.COLOR_BGR2RGB)))
+            n += 1
+        v.release()
+    return r

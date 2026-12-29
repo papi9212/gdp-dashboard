@@ -13,6 +13,7 @@ import satellite
 import services
 import video
 from commun import EXEMPLES, jpeg, lire_image, rapport
+from detection import dessiner, detecter
 from outils import fichier_csv
 from territoire import priorite, region, service
 
@@ -185,6 +186,38 @@ def _film(code):
     return video.lire(code)
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _indices_video(code, _film):
+    """[(seconde, meilleur score, noms, image encadrée ou None)], une ligne par seconde de vidéo."""
+    vues, r = video.images_par_seconde(_film), []
+    barre = st.progress(0.0, "Le modèle regarde la vidéo…")
+    for k, (t, image) in enumerate(vues, 1):
+        d = detecter(image, .25)
+        r.append((t, max((s for _, s, _ in d), default=0), sorted({n for n, _, _ in d}), jpeg(dessiner(image, d)) if d else None))
+        barre.progress(k / len(vues), f"Le modèle regarde la vidéo… {k} image{'s' if k > 1 else ''} sur {len(vues)}")
+    barre.empty()
+    return r
+
+
+@st.fragment
+def _analyse_video(code, film):
+    """Recherche des indices sur toute la vidéo, à la demande de l'agent."""
+    if st.button("Chercher les indices dans la vidéo", icon=":material/frame_inspect:", width="stretch", key="yolo" + code):
+        S["yolo_ouvert"] = code
+    if S.get("yolo_ouvert") != code:
+        return
+    r = _indices_video(code, film)
+    trouves = [l for l in r if l[1]]
+    if not trouves:
+        st.info(f"Aucun indice sur les {len(r)} images regardées. Le modèle en manque souvent : regardez aussi la vidéo.")
+        return
+    st.markdown(f"**Indices sur {len(trouves)} image{'s' if len(trouves) > 1 else ''} sur {len(r)}** (une par seconde).")
+    st.bar_chart([{"Seconde": t, "Score": round(s * 100)} for t, s, _, _ in r], x="Seconde", y="Score", height=150, color="#B4451F")
+    tri = sorted(trouves, key=lambda l: -l[1])
+    n = st.selectbox("Moment à regarder", range(len(tri)), format_func=lambda i: f"{tri[i][0]} s : {', '.join(tri[i][2])}, score {tri[i][1] * 100:.0f} / 100", key="yolo_t" + code)
+    st.image(tri[n][3], width="stretch")
+
+
 def _ouvrir(code):
     S.dossier = code
     _autre_dossier()
@@ -279,6 +312,8 @@ def _dossier(x, moi, pilote, tous):
             if film := _film(code):
                 st.video(film, format="video/mp4", muted=True)
                 st.caption("Vidéo envoyée par la personne, sans le son.")
+                if x["nature"] in services.ORPAILLAGE:
+                    _analyse_video(code, film)
         with b:
             st.markdown(f"**{x['nature']}**, reçu le {x['recu']:%d/%m/%Y à %H:%M}")
             st.write(f"Priorité proposée : **{x['priorite']}**" + (f" ({', '.join(x['raisons'])})" if x["raisons"] else "") + ".")
