@@ -2,7 +2,7 @@ import numpy as np
 import streamlit as st
 from PIL import Image, ImageDraw
 
-from commun import (FORMATS, Exemple, avant_apres, coins_du_fichier, deux_images, geotiff, legende, png, pourcent, rapport, saisir_coins,
+from commun import (FORMATS, Exemple, apercu, avant_apres, coins_du_fichier, deux_images, geotiff, legende, png, pourcent, rapport, saisir_coins,
                     surface_pixel, titre)
 from outils import fichier_csv, position
 from vegetation import avis_modele, pertes, zones
@@ -30,7 +30,7 @@ if S.get("bois_exemple"):
         st.rerun()
     f = [Exemple("foret_avant.png"), Exemple("foret_apres.png")]
 elif not any(f):
-    if st.button("Essayer avec une forêt en Inde", type="primary", icon=":material/play_arrow:"):
+    if apercu("bois", "Essayer avec une forêt en Inde", "bois_b"):
         S.bois_exemple = True
         st.rerun()
     st.stop()

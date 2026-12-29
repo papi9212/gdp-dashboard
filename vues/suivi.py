@@ -8,7 +8,7 @@ from PIL import Image
 import evolution as suivis
 import mesures as marges
 import services
-from commun import FORMATS, Exemple, avant_apres, coins_du_fichier, legende, lire_image, png, pourcent, rapport, surface_pixel, titre
+from commun import FORMATS, Exemple, apercu, avant_apres, coins_du_fichier, legende, lire_image, png, pourcent, rapport, surface_pixel, titre
 
 importlib.reload(marges)  # l'hébergeur garde l'ancien fichier en mémoire après une mise à jour
 importlib.reload(suivis)
@@ -53,7 +53,7 @@ elif not fichiers and not ancien:
     def exemple():
         S.suivi_exemple, S.suivi_theme = True, "Mer et eau"
 
-    st.button("Essayer avec Saint-Louis, 1985 à 2015", type="primary", icon=":material/play_arrow:", on_click=exemple)
+    apercu("suivi", "Essayer avec Saint-Louis, 1985 à 2015", "suivi_b", exemple)
     st.stop()
 
 passe, lieu0 = [], "Saint-Louis" if S.get("suivi_exemple") else ""

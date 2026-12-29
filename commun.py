@@ -35,6 +35,30 @@ def titre(texte, resume, details=None):
             st.markdown(details)
 
 
+APERCUS = {"bati1": ("vignette_maisons.jpg", "Le bâti repéré apparaît en rouge."), "mer": ("vignette_mer.jpg", "L'eau apparaît en bleu, à chaque date."),
+           "sol": ("vignette_sol.jpg", "Chaque couleur est une classe : bâtiment, route, arbre, herbe, sol nu ou eau."),
+           "bois": ("vignette_bois.jpg", "La végétation disparue apparaît en rouge."), "suivi": ("vignette_suivi.jpg", "Chaque couleur indique quand la zone a changé."),
+           "inondation": ("vignette_inondation.jpg", "Dessin : l'eau en bleu, les maisons touchées en rouge."), "orpaillage": ("vignette_orpaillage.jpg", "Dessin : chaque indice possible est encadré.")}
+
+
+def apercu(cle, bouton=None, cle_bouton=None, action=None):
+    """Avant la première image : ce que l'outil va montrer, et un exemple en un clic s'il y en a un."""
+    clic, (nom, texte) = False, APERCUS.get(cle, (None, ""))
+    if not nom:
+        return st.button(bouton, key=cle_bouton, type="primary", icon=":material/play_arrow:", on_click=action)
+    with st.container(border=True, key="bloc_apercu"):
+        a, b = st.columns([3, 2], gap="medium", vertical_alignment="center")
+        a.image(str(EXEMPLES / nom), width="stretch")
+        with b:
+            st.markdown("### Ce que vous obtiendrez")
+            st.write(texte)
+            if bouton:
+                clic = st.button(bouton, key=cle_bouton, type="primary", icon=":material/play_arrow:", on_click=action)
+            else:
+                st.write("Ajoutez votre image ci-dessus pour commencer.")
+    return clic
+
+
 def choisir(cle, etiquettes, exemples, bouton):
     """Import d'une ou plusieurs images, ou exemple en un clic. Renvoie None s'il en manque une."""
     e = cle + "_exemple"
@@ -53,7 +77,7 @@ def choisir(cle, etiquettes, exemples, bouton):
         st.info("Ajoutez deux images de la même zone, prises à deux dates.")
         return None
     else:
-        if st.button(bouton[0], key=e + "_b", type="primary", icon=":material/play_arrow:"):
+        if apercu(cle, bouton[0], e + "_b"):
             st.session_state[e] = True
             st.rerun()
         return None

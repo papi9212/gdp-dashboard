@@ -77,8 +77,8 @@ def _confier(code, equipe, auteur):
 
 def _a_confier(libres, moi):
     """Envoi rapide d'un nouveau signalement à une équipe."""
-    with st.container(border=True, key="bloc_confier"):
-        st.markdown(f"**:material/assignment_ind: {_combien(len(libres)).capitalize()} à une équipe.** Chaque service voit déjà ses propres sujets et peut les prendre en charge.")
+    with st.container(key="bloc_confier"), st.expander(f"**{_combien(len(libres)).capitalize()} à une équipe**", icon=":material/assignment_ind:"):
+        st.caption("Chaque service voit déjà ses propres sujets et peut les prendre en charge.")
         a, b, c = st.columns([3, 2, 1], vertical_alignment="bottom")
         x = a.selectbox("Signalement", libres, format_func=lambda x: f"{x['nature']}, {region(x['lat'], x['lon']) or 'hors du Sénégal ?'}, {_quand(x['recu'])} ({x['code']})", key="conf_site")
         r, br = services.simple(region(x["lat"], x["lon"])), services.equipes(x["nature"])
@@ -120,10 +120,10 @@ def afficher(moi):
     elif n := len(libres):
         st.info(f"**{n} dossier{'s' if n > 1 else ''} sans équipe.** Ouvrez le dossier, puis cliquez sur « Prendre en charge ».", icon=":material/notification_important:")
     ouverts = [x for x in tous if x["statut"] in ("Nouveau", "En vérification")]
-    for c, (nom, n, aide) in zip(st.container(key="chiffres").columns(4), (
+    for c, (nom, k, aide) in zip(st.container(key="chiffres").columns(4), (
             ("À traiter", len(ouverts), "Statut « Nouveau » ou « En vérification »."), ("Priorité haute", sum(x["priorite"] == "Haute" for x in ouverts), "Parmi les dossiers à traiter."),
             ("Sans équipe", len(libres), "Personne ne les a encore pris en charge."), ("Douteux", sum(x["avis"] == "Douteux" for x in ouverts), "Alertes peut-être fausses, à contrôler."))):
-        c.metric(nom, n, help=aide, border=True)
+        c.html(f'<div class="chiffre{"" if k else " vide"}" title="{aide}"><b>{k}</b><span>{nom}</span></div>')
     a, b = st.columns([4, 1], vertical_alignment="bottom")
     choix = a.pills("Statut", base.STATUTS, selection_mode="multi", default=base.STATUTS[:3], format_func=lambda s: f"{s} : {sum(x['statut'] == s for x in tous)}")
     with b.popover("Filtres", icon=":material/tune:", width="stretch"):
@@ -141,28 +141,29 @@ def afficher(moi):
     codes = [x["code"] for x in vus]
     if S.get("dossier") not in codes:
         S.dossier = codes[0]
-    carte = folium.Map()
-    for x in vus:
-        folium.Marker((x["lat"], x["lon"]), tooltip=x["code"], icon=folium.Icon(color=COULEUR[x["statut"]], icon="info-sign")).add_to(carte)
-    la, lo = [x["lat"] for x in vus], [x["lon"] for x in vus]
-    carte.fit_bounds([[min(la) - .05, min(lo) - .05], [max(la) + .05, max(lo) + .05]])
-    clic = (st_folium(carte, height=300, use_container_width=True, returned_objects=["last_object_clicked_tooltip"], key=f"carte_sites{S.get('tour_carte', 0)}") or {}
-            ).get("last_object_clicked_tooltip")
-    if clic != S.get("clic_site"):
-        S.clic_site = clic
-        if clic in codes:
-            S.dossier = clic
-    st.caption("Touchez un repère ou une ligne pour ouvrir le dossier. Repères : rouge, nouveau ; orange, en vérification ; rouge foncé, confirmé ; vert, traité.")
-
-    gauche, droite = st.columns([3, 7], gap="medium")
+    gauche, droite = st.container(key="espace_dossiers").columns([3, 7], gap="medium")
     with gauche:
         st.markdown(f"**{len(vus)} dossier{'s' if len(vus) > 1 else ''}**, le plus urgent en premier")
-        with st.container(height=min(620, 60 + 52 * len(vus)) if len(vus) > 1 else "content", border=False, key="liste_dossiers"):
+        with st.container(height=min(420, 60 + 52 * len(vus)) if len(vus) > 4 else "content", border=False, key="liste_dossiers"):
             for x in vus[:LISTE_MAX]:
                 st.button(f"{alertes.SITUATION[x['avis']][0]} **{x['nature']}** · {x['region'].replace(' ?', '')} · {x['statut']}", key="ouvrir" + x["code"], width="stretch",
                           type="primary" if x["code"] == S.dossier else "secondary", on_click=_ouvrir, args=(x["code"],), help=f"{x['code']}, priorité {x['priorite'].lower()}, reçu le {_quand(x['recu'])}")
             if len(vus) > LISTE_MAX:
                 st.caption(f"Les {LISTE_MAX} plus urgents sont affichés. Utilisez les filtres pour voir les autres.")
+        with st.container(key="carte_dossiers"):
+            carte = folium.Map()
+            for x in vus:
+                folium.Marker((x["lat"], x["lon"]), tooltip=x["code"], icon=folium.Icon(color=COULEUR[x["statut"]], icon="info-sign")).add_to(carte)
+            la, lo = [x["lat"] for x in vus], [x["lon"] for x in vus]
+            carte.fit_bounds([[min(la) - .05, min(lo) - .05], [max(la) + .05, max(lo) + .05]])
+            clic = (st_folium(carte, height=290, use_container_width=True, returned_objects=["last_object_clicked_tooltip"], key=f"carte_sites{S.get('tour_carte', 0)}") or {}
+                    ).get("last_object_clicked_tooltip")
+            if clic != S.get("clic_site"):
+                S.clic_site = clic
+                if clic in codes and clic != S.dossier:
+                    _ouvrir(clic)
+                    st.rerun()
+            st.caption("Touchez un repère pour ouvrir le dossier. Rouge, nouveau ; orange, en vérification ; rouge foncé, confirmé ; vert, traité.")
     with droite:
         _dossier(next(x for x in vus if x["code"] == S.dossier), moi, pilote, tous)
 

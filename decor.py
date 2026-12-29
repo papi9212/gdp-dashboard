@@ -56,6 +56,23 @@ def fond():
 .heros h1{{color:var(--encre);font-size:clamp(1.9rem,3.3vw,2.75rem);line-height:1.03;margin:0 0 .9rem;padding:0}}
 .heros p{{color:var(--encre);font-size:1.12rem;line-height:1.5;margin:0}}
 @media(max-width:640px){{.st-key-heros img{{height:250px}}.st-key-heros [data-testid="stColumn"]:last-child{{border-left:0;border-top:2px solid var(--encre)}}}}
+.heros{{padding-bottom:.6rem}}
+@media(min-width:641px){{.st-key-heros [data-testid="stColumn"]:last-child{{position:relative;min-height:400px;align-self:stretch}}.st-key-heros [data-testid="stColumn"]:last-child div{{position:static!important;overflow:visible!important}}.st-key-heros [data-testid="stColumn"]:last-child img{{position:absolute!important;inset:0;height:100%!important;max-height:none!important}}}}
+.st-key-heros_actions{{padding:0 clamp(22px,3.2vw,44px) clamp(20px,2.6vw,34px);gap:.35rem}}
+.st-key-heros_actions button{{background:var(--encre)!important;border-color:var(--encre)!important;color:#fff!important;min-height:54px}}
+.st-key-heros_actions button p{{font-size:1.12rem;font-weight:700}}
+.st-key-heros_actions button:hover{{background:#0A151B!important}}
+.st-key-heros_actions a p{{color:var(--encre)!important;font-weight:600}}
+.st-key-etapes_accueil{{margin:.2rem 0 .9rem}}
+.st-key-etapes_accueil p{{font-size:1rem;line-height:1.45}}
+.st-key-etapes_accueil [data-testid="stColumn"]:not(:first-child){{border-left:2px solid #D5DDDA;padding-left:1.1rem}}
+[data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] p{{color:#43545B!important;opacity:1!important}}
+.chiffre{{background:#fff;border:1px solid #D5DDDA;border-radius:6px;padding:.7rem 1rem;display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap}}
+.chiffre b{{font:700 1.9rem/1 Bricolage,sans-serif;color:var(--encre)}}.chiffre span{{font-size:.98rem;color:#43545B}}
+.chiffre.vide b{{color:#6F7F7D}}
+.st-key-navigation{{margin-top:.6rem}}
+.st-key-navigation button{{min-height:52px}}.st-key-navigation button p{{font-size:1.05rem;font-weight:600}}
+.st-key-bloc_apercu img{{border-radius:4px}}
 [data-testid="stSidebarHeader"]{{margin-top:24px}}
 html{{scroll-behavior:smooth}}
 [data-stale="true"]{{opacity:1!important}}
@@ -81,7 +98,16 @@ button,[data-testid="stPageLink-NavLink"]{{transition:background-color .15s,bord
 .st-key-barre_bas [data-testid="stPageLink-NavLink"]{{flex-direction:column;align-items:center;justify-content:center;gap:0;padding:.3rem 0;min-height:50px;width:100%}}
 .st-key-barre_bas p{{font-size:.74rem;white-space:nowrap}}
 [data-testid="stMain"] [data-testid="stMetric"]{{padding:.5rem .7rem}}
-.st-key-chiffres [data-testid="stHorizontalBlock"]{{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}}.st-key-chiffres [data-testid="stColumn"]{{width:auto!important;min-width:0!important}}
+.st-key-chiffres [data-testid="stHorizontalBlock"]{{display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem}}.st-key-bilan [data-testid="stHorizontalBlock"]{{display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem}}
+.st-key-chiffres [data-testid="stColumn"],.st-key-bilan [data-testid="stColumn"],.st-key-agents_accueil [data-testid="stColumn"]{{width:auto!important;min-width:0!important}}
+.st-key-chiffres .chiffre,.st-key-bilan .chiffre{{flex-direction:column;align-items:flex-start;gap:.15rem;padding:.5rem .55rem;min-height:74px}}.st-key-chiffres .chiffre b,.st-key-bilan .chiffre b{{font-size:1.45rem}}.st-key-chiffres .chiffre span,.st-key-bilan .chiffre span{{font-size:.8rem;line-height:1.2}}
+.st-key-agents_accueil [data-testid="stHorizontalBlock"]{{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}}
+.st-key-agents_accueil [data-testid="stImage"] img{{height:92px;object-fit:cover}}
+.st-key-agents_accueil h3{{font-size:1.08rem}}
+.st-key-espace_dossiers>[data-testid="stLayoutWrapper"]>[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]:first-child,.st-key-espace_dossiers>[data-testid="stLayoutWrapper"]>[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]:first-child>[data-testid="stVerticalBlock"]{{display:contents}}
+.st-key-espace_dossiers>[data-testid="stLayoutWrapper"]>[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]:first-child>[data-testid="stVerticalBlock"]>*{{width:100%!important;flex:none}}
+.st-key-espace_dossiers>[data-testid="stLayoutWrapper"]>[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]:first-child>[data-testid="stVerticalBlock"]>:last-child{{order:9;margin-top:1rem}}
+.st-key-etapes_accueil [data-testid="stHorizontalBlock"]{{gap:.7rem}}.st-key-etapes_accueil [data-testid="stColumn"]:not(:first-child){{border-left:0;padding-left:0}}
 }}
 @media(prefers-reduced-motion:reduce){{*{{animation:none!important;transition:none!important}}html{{scroll-behavior:auto}}}}
 [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] p{{font-size:0}}
@@ -89,9 +115,13 @@ button,[data-testid="stPageLink-NavLink"]{{transition:background-color .15s,bord
 </style>""")
 
 
-def heros(titre, texte, image):
+def heros(titre, texte, image, actions=None):
     with st.container(key="heros"):
         a, b = st.columns([5, 7], vertical_alignment="center")
-        a.html(f'<div class="heros"><h1>{titre}</h1><p>{texte}</p></div>')
+        with a:
+            st.html(f'<div class="heros"><h1>{titre}</h1><p>{texte}</p></div>')
+            if actions:
+                with st.container(key="heros_actions"):
+                    actions()
         b.image(image, width="stretch")
     st.html('<div class="bande" role="presentation"></div>')

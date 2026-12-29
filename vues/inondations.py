@@ -3,7 +3,7 @@ import streamlit as st
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
-from commun import (FORMATS, analyser, avant_apres, coins_du_fichier, deux_images, geotiff, legende, lire_image, png, pourcent, rapport,
+from commun import (FORMATS, analyser, apercu, avant_apres, coins_du_fichier, deux_images, geotiff, legende, lire_image, png, pourcent, rapport,
                     saisir_coins, surface_pixel, titre)
 from mesures import MARGE_INONDATION
 from outils import fichier_csv, position
@@ -25,7 +25,7 @@ a, b = st.columns(2)
 f1 = a.file_uploader("Image pendant l'inondation", FORMATS, key="ino_f1")
 f0 = b.file_uploader("Même zone avant l'inondation (facultatif)", FORMATS, key="ino_f0", help="Permet de ne pas compter l'eau déjà là : mer, fleuve, bassin.")
 if not f1:
-    st.info("Ajoutez l'image prise pendant l'inondation.")
+    apercu("inondation")
     st.stop()
 if f0:
     i0, i1 = deux_images(f0, f1)

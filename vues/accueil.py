@@ -7,8 +7,6 @@ from photos import credits, photo
 S, P = st.session_state, st.session_state.pages
 if S.get("agent"):
     st.switch_page(P["comptes" if S.agent["role"] == "admin" else "agent"])
-heros("Drones, satellites et IA au service du territoire sénégalais", "Signaler, vérifier et suivre l'orpaillage, la coupe de bois, les inondations et la mer qui avance.", photo("heros", 1.5))
-
 
 def entrer(e, texte, page, type_="primary", largeur="stretch"):
     if st.button(texte, type=type_, width=largeur, key="entrer_" + e):
@@ -17,19 +15,23 @@ def entrer(e, texte, page, type_="primary", largeur="stretch"):
 
 
 st.html("<style>" + "".join(f".st-key-porte_{e} h3,.st-key-porte_{e} h3 *{{color:{v[1]}}}" for e, v in acces.ESPACES.items()) + "</style>")
-with st.container(border=True, key="porte_citoyen"):
-    a, b = st.columns([1, 1], gap="medium")
-    a.image(photo("citoyen", 1.75), width="stretch")
-    with b:
-        st.markdown("### Vous avez vu quelque chose ?")
-        st.write("Orpaillage, arbres coupés, inondation, mer qui avance : envoyez une photo et l'emplacement, sans donner votre nom.")
-        entrer("citoyen", "Signaler un site", "signaler")
-        st.page_link(P["mon_signalement"], label="J'ai déjà un code de suivi", icon=":material/search:")
+
+
+def actions():
+    entrer("citoyen", "Signaler un problème", "signaler")
+    st.page_link(P["mon_signalement"], label="J'ai déjà un code de suivi", icon=":material/search:")
+
+
+heros("Drones, satellites et IA au service du territoire sénégalais", "Orpaillage, arbres coupés, inondation, mer qui avance : signalez-le sans donner votre nom.", photo("heros", 1.5), actions)
+ETAPES = (("photo_camera", "Vous signalez", "Une photo ou une vidéo, et l'emplacement."), ("fact_check", "Un service vérifie", "L'IA l'aide à repérer les indices. C'est l'agent qui décide."),
+          ("sms", "Vous suivez", "Votre code vous montre la réponse, sans dire qui vous êtes."))
+for c, (icone, nom, texte) in zip(st.container(key="etapes_accueil").columns(3), ETAPES):
+    c.markdown(f":material/{icone}: **{nom}**  \n{texte}")
 
 st.subheader("Vous êtes agent ?", anchor=False)
 AGENTS = (("eaux_forets", "Coupes de bois et feux de brousse."), ("brigade", "Sites d'orpaillage."),
           ("cadastre", "Maisons, impôt foncier, inondations et mer."), ("inondation", "Inondations et avancée de la mer."))
-for c, (e, texte) in zip(st.columns(4), AGENTS):
+for c, (e, texte) in zip(st.container(key="agents_accueil").columns(4), AGENTS):
     with c.container(border=True, height="stretch", key="porte_" + e):
         st.image(photo(e), width="stretch")
         st.markdown(f"### {acces.ESPACES[e][0]}")

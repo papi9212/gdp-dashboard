@@ -8,7 +8,7 @@ from streamlit_folium import st_folium
 import importlib
 
 import satellite
-from commun import coins_du_fichier, lire_image, png, rapport, saisir_coins, titre
+from commun import apercu, coins_du_fichier, lire_image, png, rapport, saisir_coins, titre
 from detection import CLASSES, chercher_lieu, detecter, gps_photo
 from ma_position import bouton_position
 from outils import fichier_csv, position
@@ -41,7 +41,7 @@ if fichier:
         coins = saisir_coins("orp") or coins
 
 if not fichier:
-    st.info("Ajoutez une image pour lancer la détection.")
+    apercu("orpaillage")
     st.stop()
 
 st.subheader("2. Les indices", anchor=False)
