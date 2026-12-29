@@ -1,23 +1,29 @@
 import numpy as np, random, time, os, sys, torch, torch.nn.functional as F
 import segmentation_models_pytorch as smp
 from pathlib import Path
-from multiprocessing import Pool
 from PIL import Image
 R = Path("/content/oem"); T = 1024
 CL = np.array([255, 4, 3, 1, 1, 2, 5, 3, 0] + [255] * 247, "uint8")
 AFR = ("daressalaam", "kagera", "khartoum", "monrovia", "ngaoundere", "zanzibar", "niamey")
-lab = {f.name: f for f in R.rglob("*.tif") if "labels" in f.parts}
-img = {f.name: f for f in R.rglob("*.tif") if "images" in f.parts}
-va = {l.strip() for f in R.rglob("val.txt") for l in open(f)}
-noms = sorted(n for n in lab if n in img and not n.startswith("accra"))
-tr = [n for n in noms if n not in va]; va = [n for n in noms if n in va]
-def lire(n):
-    i = np.array(Image.open(img[n]).convert("RGB")); m = np.array(Image.open(lab[n])); m = m[..., 0] if m.ndim > 2 else m
-    return i, CL[m]
-def ecrire(a):
-    k, n = a; i, m = lire(n); h, w = min(T, m.shape[0]), min(T, m.shape[1])
-    z = np.full((T, T, 4), 255, "uint8"); z[:h, :w, :3] = i[:h, :w]; z[:h, :w, 3] = m[:h, :w]
-    M = np.memmap("/content/tr.dat", "uint8", "r+", shape=(len(tr), T, T, 4)); M[k] = z; return h, w
+
+from huggingface_hub import snapshot_download
+import pyarrow.parquet as pq, io
+def octets(v): return Image.open(io.BytesIO(v["bytes"] if isinstance(v, dict) else v))
+def charge():
+    """Télécharge les données et les range dans un tableau sur disque : image (3) + classe (1)."""
+    d = Path(snapshot_download("EVER-Z/open_earth_map", repo_type="dataset", allow_patterns="data/*")) / "data"; r = {}
+    for lot in ("train", "val"):
+        F = sorted(d.glob(lot + "-*.parquet")); n = sum(pq.ParquetFile(f).metadata.num_rows for f in F); print(lot, n, flush=True)
+        M = np.memmap(f"/content/{lot}.dat", "uint8", "w+", shape=(n, T, T, 4)); H = []; N = []; k = 0
+        for f in F:
+            for l in pq.ParquetFile(f).iter_batches(32, columns=["image", "mask", "image_name"]):
+                for e in l.to_pylist():
+                    i = np.array(octets(e["image"]).convert("RGB")); m = np.array(octets(e["mask"])); m = m[..., 0] if m.ndim > 2 else m
+                    if k == 0: print(e["image_name"], i.shape, m.dtype, np.unique(m), flush=True)
+                    h, w = min(T, m.shape[0]), min(T, m.shape[1]); M[k] = 255; M[k, :h, :w, :3] = i[:h, :w]; M[k, :h, :w, 3] = CL[m[:h, :w]]
+                    H.append((h, w)); N.append(Path(e["image_name"]).name); k += 1
+        r[lot] = (M, np.array(H), N)
+    return r
 class Modele(torch.nn.Module):
     def __init__(s):
         super().__init__(); s.u = smp.Unet("resnet34", encoder_weights="imagenet", classes=6)
@@ -26,16 +32,12 @@ class Modele(torch.nn.Module):
     def forward(s, x): return s.logits(x).softmax(1).permute(0, 2, 3, 1)
 if __name__ == "__main__":
     MIN = float(sys.argv[1]); B, C = 24, 640
-    if not os.path.exists("/content/tailles.npy"):
-        np.memmap("/content/tr.dat", "uint8", "w+", shape=(len(tr), T, T, 4)).flush()
-        with Pool(2) as p: H = p.map(ecrire, list(enumerate(tr)), 16)
-        np.save("/content/tailles.npy", np.array(H))
-    H = np.load("/content/tailles.npy"); M = np.memmap("/content/tr.dat", "uint8", "r", shape=(len(tr), T, T, 4)); print("cache", M.shape, flush=True)
-    poids = np.array([5. if n.startswith(AFR) else 1. for n in tr]); poids /= poids.sum()
+    d = charge(); M, H, N = d["train"]; VM, VH, VN = d["val"]
+    poids = np.array([0. if n.startswith("accra") else 5. if n.startswith(AFR) else 1. for n in N]); print("Accra écartées :", int((poids == 0).sum()), "Afrique :", int((poids == 5).sum()), flush=True); poids /= poids.sum()
     r = lambda a, b, *s: torch.empty(*s, device="cuda").uniform_(a, b)
     def lot():
         X = np.empty((B, C, C, 4), "uint8")
-        for j, k in enumerate(np.random.choice(len(tr), B, p=poids)):
+        for j, k in enumerate(np.random.choice(len(N), B, p=poids)):
             a, b = np.random.randint(0, max(1, H[k][0] - C + 1)), np.random.randint(0, max(1, H[k][1] - C + 1)); X[j] = M[k, a:a+C, b:b+C]
         z = torch.from_numpy(X).cuda(non_blocking=True); x = z[..., :3].permute(0, 3, 1, 2).float() / 255; y = z[..., 3:].permute(0, 3, 1, 2).float()
         s = torch.exp(r(np.log(.27), 0., B)); th = torch.randint(0, 4, (B,), device="cuda") * np.pi / 2 + r(-.2, .2, B); f = (r(0, 1, B) < .5).float() * 2 - 1
@@ -54,11 +56,11 @@ if __name__ == "__main__":
         c = torch.zeros(6, 6).cuda(); n_.eval()
         with torch.no_grad(), torch.autocast("cuda"):
             for n in L:
-                i, m = lire(n); h, w = (m.shape[0] // 32 * 32, m.shape[1] // 32 * 32)
+                h, w = VH[n] // 32 * 32; i, m = VM[n, :h, :w, :3], VM[n, :h, :w, 3]
                 p = n_.logits(torch.tensor(i[None, :h, :w].astype("float32") / 255).cuda()).argmax(1)[0]; m = torch.tensor(m[:h, :w].astype("int64")).cuda(); v = m < 6
                 c += torch.bincount(m[v] * 6 + p[v], minlength=36).reshape(6, 6)
         d = c.diag(); return (d / (c.sum(0) + c.sum(1) - d)).cpu().numpy().round(3)
-    random.seed(0); vv = random.sample(va, min(100, len(va))); t0 = time.time(); s = 0; best = 0; prochain = 6
+    random.seed(0); vv = random.sample([k for k, n in enumerate(VN) if not n.startswith("accra")], 100); t0 = time.time(); s = 0; best = 0; prochain = 6
     while True:
         u = (time.time() - t0) / 60 / MIN
         if u >= 1: break
