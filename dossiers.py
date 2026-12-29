@@ -7,6 +7,7 @@ import streamlit as st
 from PIL import Image
 from streamlit_folium import st_folium
 
+import alertes
 import donnees as base
 from commun import EXEMPLES, jpeg, lire_image, rapport
 from outils import fichier_csv
@@ -83,6 +84,7 @@ def afficher(moi):
         x["pres"] = [y["code"] for y in tous if y["code"] != x["code"] and _metres(x, y) <= 1000]
         x["priorite"], x["raisons"] = priorite(x)
         x["attente"] = (base._maintenant() - x["recu"]).days if x["statut"] in ("Nouveau", "En vérification") else 0
+    alertes.analyser(tous, ORPAILLAGE)
     tous.sort(key=lambda x: (["Haute", "Moyenne", "Normale"].index(x["priorite"]), -x["attente"]))
     if not tous:
         if pilote:
@@ -100,12 +102,14 @@ def afficher(moi):
         st.info(f"**{n} site{'s' if n > 1 else ''} d'orpaillage sans brigade.** Ouvrez le dossier, puis cliquez sur « Prendre en charge ».", icon=":material/notification_important:")
     choix = st.pills("Statut (nombre de sites)", base.STATUTS, selection_mode="multi", default=base.STATUTS[:3],
                      format_func=lambda s: f"{s} : {sum(x['statut'] == s for x in tous)}")
-    b, r, d = st.columns(3, gap="large")
+    b, r, d, v = st.columns(4, gap="medium")
     regs = r.multiselect("Région", sorted({x["region"] for x in tous}), placeholder="Toutes")
     mini = b.slider("Score minimum du modèle", 0, 100, 0, 5,
                     help="Score du meilleur indice trouvé sur la photo. À 0, les photos sans aucun indice restent visibles.")
     noms = d.multiselect("Brigade", [AUCUNE] + base.brigades(), placeholder="Toutes")
-    vus = [x for x in tous if x["statut"] in choix and _indice(x) * 100 >= mini and (not regs or x["region"] in regs) and (not noms or (x["brigade"] or AUCUNE) in noms)]
+    avis = v.multiselect("Contrôle", list(alertes.SITUATION), placeholder="Tous", format_func=lambda a: f"{alertes.SITUATION[a][0]} {a}",
+                         help="Aide à repérer les fausses alertes. L'agent décide toujours.")
+    vus = [x for x in tous if (not avis or x["avis"] in avis) and x["statut"] in choix and _indice(x) * 100 >= mini and (not regs or x["region"] in regs) and (not noms or (x["brigade"] or AUCUNE) in noms)]
     if vieux := [x["code"] for x in tous if x["attente"] >= 7]:
         st.warning(f"Sans décision depuis 7 jours ou plus : {', '.join(vieux[:8])}.", icon=":material/schedule:")
     if not vus:
@@ -128,16 +132,49 @@ def afficher(moi):
         if clic in codes:
             S.dossier = clic
     with st.expander("Voir la liste", icon=":material/list:"):
-        lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Priorité proposée": x["priorite"], "Statut": x["statut"], "Région": x["region"], "Brigade": x["brigade"] or AUCUNE,
+        lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Priorité proposée": x["priorite"], "Contrôle": x["avis"], "Points suspects": " ".join(x["contre"]), "Statut": x["statut"], "Région": x["region"], "Brigade": x["brigade"] or AUCUNE,
                    "Nature": x["nature"], "Touché": ", ".join(x["touches"]), "Service proposé": service(x["nature"]),
                    "Score du modèle (sur 100)": round(_indice(x) * 100), "Latitude": x["lat"], "Longitude": x["lon"], "Fictif": "oui" if x["fictif"] else ""} for x in vus]
         st.dataframe(lignes, hide_index=True)
         st.download_button("Télécharger la liste (CSV)", fichier_csv(lignes), "sites.csv", "text/csv", on_click="ignore")
 
+    decides = [x for x in tous if x["statut"] in ("Confirmé", "Traité", "Rejeté")]
+    if pilote and decides:
+        with st.expander("Bilan des alertes vérifiées", icon=":material/fact_check:"):
+            st.dataframe([{"Contrôle de l'application": f"{alertes.SITUATION[a][0]} {a}", "Vraies alertes": sum(x["avis"] == a and x["statut"] != "Rejeté" for x in decides),
+                           "Fausses alertes": sum(x["avis"] == a and x["statut"] == "Rejeté" for x in decides)} for a in alertes.SITUATION], hide_index=True)
+            st.caption("Ce tableau montre si le contrôle aide vraiment : les fausses alertes devraient être surtout en rouge.")
+
     st.divider()
     code = st.selectbox("Dossier ouvert", codes, key="dossier", on_change=_autre_dossier,
-                        format_func=lambda c: next((f"{c}, priorité {x['priorite'].lower()}, {x['nature']}, {x['statut']}" for x in vus if x["code"] == c), c))
+                        format_func=lambda c: next((f"{alertes.SITUATION[x['avis']][0]} {c}, priorité {x['priorite'].lower()}, {x['nature']}, {x['statut']}" for x in vus if x["code"] == c), c))
     _dossier(next(x for x in vus if x["code"] == code), moi, pilote, tous)
+
+
+def _controle(x, moi, clos):
+    """Vraie ou fausse alerte : points suspects, points rassurants, puis décision de l'agent."""
+    code, (rond, phrase) = x["code"], alertes.SITUATION[x["avis"]]
+    with st.container(border=True, key="bloc_controle"):
+        st.markdown(f"**{rond} Contrôle de l'alerte : {x['avis'].lower()}.** {phrase}")
+        a, b = st.columns(2, gap="large")
+        if x["contre"]:
+            a.markdown("**À contrôler**\n" + "\n".join(f"- {t}" for t in x["contre"]))
+        if x["pour"]:
+            b.markdown("**Plutôt rassurant**\n" + "\n".join(f"- {t}" for t in x["pour"]))
+        st.link_button("Voir le lieu vu du ciel", f"https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&zoom=17&center={x['lat']},{x['lon']}", icon=":material/satellite_alt:",
+                       help="Cherchez des trous, des bâches, de l'eau trouble ou des pistes récentes. L'image peut dater de plusieurs mois.")
+        if clos or x["statut"] not in ("Nouveau", "En vérification"):
+            return
+        motif = st.pills("Si c'est une fausse alerte, pourquoi ?", alertes.MOTIFS, key="motif" + code)
+        a, b = st.columns(2)
+        if a.button("Fausse alerte", icon=":material/block:", width="stretch", key="faux" + code, disabled=not motif, help=None if motif else "Choisissez d'abord une raison."):
+            base.changer(code, "Rejeté", f"Fausse alerte : {motif.lower()}", moi["id"])
+            st.toast(f"{code} classé en fausse alerte.")
+            st.rerun()
+        if b.button("Alerte confirmée", icon=":material/check:", type="primary", width="stretch", key="vrai" + code):
+            base.changer(code, "Confirmé", "Alerte vérifiée par un agent", moi["id"])
+            st.toast(f"{code} confirmé.")
+            st.rerun()
 
 
 def _prendre(code, brigade, auteur):
@@ -179,6 +216,7 @@ def _dossier(x, moi, pilote, tous):
             else:
                 st.toast("Une autre brigade vient de prendre ce dossier.")
             st.rerun()
+    _controle(x, moi, clos)
     surf = [i for i in reversed(inter) if i["surface"] is not None]
     t = st.tabs(["Infos", "Évolution", "Interventions", "Rapports"])
     with t[0]:
@@ -293,4 +331,5 @@ def _dossier(x, moi, pilote, tous):
                 st.write("Les photos, la position, les rapports et l'historique seront effacés définitivement.")
                 if st.button("Effacer définitivement", key="sup" + code):
                     base.supprimer(code, moi["id"])
+                    alertes.oublier(code)
                     st.rerun()

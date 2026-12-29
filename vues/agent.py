@@ -1,9 +1,11 @@
 import importlib
 
+import alertes
 import dossiers
 import espaces
 from commun import titre
 
+importlib.reload(alertes)
 importlib.reload(dossiers)  # l'hébergeur garde l'ancien fichier en mémoire après une mise à jour
 moi = espaces.exiger("brigade", "ministere", "admin")
 if moi["role"] == "brigade":

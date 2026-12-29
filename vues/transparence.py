@@ -21,7 +21,7 @@ else:
 a, b = st.columns(2, gap="large")
 with a:
     st.subheader("Vos données", anchor=False)
-    st.markdown("- **Enregistré :** la photo nettoyée, la position du site, ce que vous avez choisi et écrit.\n"
+    st.markdown("- **Enregistré :** la photo nettoyée, la position du site, ce que vous avez choisi et écrit. Pour repérer les fausses alertes : si la photo a été prise dans l'application, son âge en jours et l'écart entre sa position et le point choisi.\n"
                 "- **Jamais demandé :** votre nom, votre numéro, votre adresse.\n"
                 "- **Qui peut voir :** le ministère voit tout. Les brigades voient tous les signalements d'orpaillage, et les autres seulement s'ils leur sont confiés.\n"
                 "- **Effacement :** l'administrateur peut effacer un dossier. " + ("" if base.permanente() else "Dans cette démonstration, tout disparaît quand l'application redémarre.") + "\n"

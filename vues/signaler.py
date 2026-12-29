@@ -7,6 +7,7 @@ from PIL import Image
 from streamlit_folium import st_folium
 from streamlit_image_coordinates import streamlit_image_coordinates
 
+import alertes
 import donnees as base
 from commun import FORMATS, coins_du_fichier, jpeg, lire_image, titre
 from detection import chercher_lieu, dessiner, detecter, gps_photo
@@ -113,7 +114,7 @@ else:
 if not f:
     st.stop()
 if S.get("sig_vu") != f.file_id:
-    S.update(sig_vu=f.file_id, sig_flou=[], sig_clic=None, sig_photo=None)
+    S.update(sig_vu=f.file_id, sig_flou=[], sig_clic=None, sig_photo=None, sig_origine=alertes.lire_origine(f, mode == PRENDRE))
     coins = coins_du_fichier(f)
     if coins:
         S.sig_photo = (position(coins, .5, .5, 1, 1), "Centre de l'orthophoto")
@@ -171,6 +172,13 @@ if st.button("Envoyer le signalement", type="primary", icon=":material/send:", d
     if not code:
         st.error("Trop de signalements reçus aujourd'hui. Réessayez demain.")
         st.stop()
+    try:
+        o = S.sig_origine | {"precision": S.get("sig_precision", 0)}
+        if S.get("sig_photo"):
+            o["ecart"] = round(alertes.metres(S.sig_photo[0], S.sig_pos), -2)
+        alertes.garder_origine(code, o)
+    except Exception:  # le signalement est déjà enregistré : ces précisions sont facultatives
+        pass
     S.envois = S.get("envois", 0) + 1
     S.tour_signalement = S.get("tour_signalement", 0) + 1
     S.sig_code = code
