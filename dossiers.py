@@ -17,9 +17,11 @@ from territoire import priorite, region, service
 
 S = st.session_state
 COULEUR = {"Nouveau": "red", "En vérification": "orange", "Confirmé": "darkred", "Traité": "green", "Rejeté": "gray"}
+BADGE = {"Nouveau": "red", "En vérification": "orange", "Confirmé": "violet", "Traité": "green", "Rejeté": "gray"}
 LIMITES = ("Les indices sont proposés par un modèle qui en manque beaucoup et donne de fausses alertes. Un signalement n'est pas une preuve : "
            "il doit être vérifié sur place avant toute action.")
 AUCUNE = "Non attribué"
+LISTE_MAX = 60
 
 
 def _indice(x):
@@ -115,15 +117,18 @@ def afficher(moi):
         _a_confier(libres, moi)
     elif n := len(libres):
         st.info(f"**{n} dossier{'s' if n > 1 else ''} sans équipe.** Ouvrez le dossier, puis cliquez sur « Prendre en charge ».", icon=":material/notification_important:")
-    choix = st.pills("Statut (nombre de sites)", base.STATUTS, selection_mode="multi", default=base.STATUTS[:3],
-                     format_func=lambda s: f"{s} : {sum(x['statut'] == s for x in tous)}")
-    b, r, d, v = st.columns(4, gap="medium")
-    regs = r.multiselect("Région", sorted({x["region"] for x in tous}), placeholder="Toutes")
-    mini = b.slider("Score minimum du modèle", 0, 100, 0, 5,
-                    help="Score du meilleur indice trouvé sur la photo. À 0, les photos sans aucun indice restent visibles.")
-    noms = d.multiselect("Équipe", [AUCUNE] + sorted({x["brigade"] for x in tous if x["brigade"]}), placeholder="Toutes")
-    avis = v.multiselect("Contrôle", list(alertes.SITUATION), placeholder="Tous", format_func=lambda a: f"{alertes.SITUATION[a][0]} {a}",
-                         help="Aide à repérer les fausses alertes. L'agent décide toujours.")
+    ouverts = [x for x in tous if x["statut"] in ("Nouveau", "En vérification")]
+    for c, (nom, n, aide) in zip(st.container(key="chiffres").columns(4), (
+            ("À traiter", len(ouverts), "Statut « Nouveau » ou « En vérification »."), ("Priorité haute", sum(x["priorite"] == "Haute" for x in ouverts), "Parmi les dossiers à traiter."),
+            ("Sans équipe", len(libres), "Personne ne les a encore pris en charge."), ("Douteux", sum(x["avis"] == "Douteux" for x in ouverts), "Alertes peut-être fausses, à contrôler."))):
+        c.metric(nom, n, help=aide, border=True)
+    a, b = st.columns([4, 1], vertical_alignment="bottom")
+    choix = a.pills("Statut", base.STATUTS, selection_mode="multi", default=base.STATUTS[:3], format_func=lambda s: f"{s} : {sum(x['statut'] == s for x in tous)}")
+    with b.popover("Filtres", icon=":material/tune:", width="stretch"):
+        regs = st.multiselect("Région", sorted({x["region"] for x in tous}), placeholder="Toutes")
+        noms = st.multiselect("Équipe", [AUCUNE] + sorted({x["brigade"] for x in tous if x["brigade"]}), placeholder="Toutes")
+        avis = st.multiselect("Contrôle", list(alertes.SITUATION), placeholder="Tous", format_func=lambda a: f"{alertes.SITUATION[a][0]} {a}", help="Aide à repérer les fausses alertes. L'agent décide toujours.")
+        mini = st.slider("Score minimum du modèle", 0, 100, 0, 5, help="Score du meilleur indice trouvé sur la photo. À 0, les photos sans aucun indice restent visibles.")
     vus = [x for x in tous if (not avis or x["avis"] in avis) and x["statut"] in choix and _indice(x) * 100 >= mini and (not regs or x["region"] in regs) and (not noms or (x["brigade"] or AUCUNE) in noms)]
     if vieux := [x["code"] for x in tous if x["attente"] >= 7]:
         st.warning(f"Sans décision depuis 7 jours ou plus : {', '.join(vieux[:8])}.", icon=":material/schedule:")
@@ -139,21 +144,33 @@ def afficher(moi):
         folium.Marker((x["lat"], x["lon"]), tooltip=x["code"], icon=folium.Icon(color=COULEUR[x["statut"]], icon="info-sign")).add_to(carte)
     la, lo = [x["lat"] for x in vus], [x["lon"] for x in vus]
     carte.fit_bounds([[min(la) - .05, min(lo) - .05], [max(la) + .05, max(lo) + .05]])
-    st.caption("Touchez un repère pour ouvrir son dossier. Rouge : nouveau. Orange : en vérification. Rouge foncé : confirmé. Vert : traité.")
-    clic = (st_folium(carte, height=380, use_container_width=True, returned_objects=["last_object_clicked_tooltip"], key=f"carte_sites{S.get('tour_carte', 0)}") or {}
+    clic = (st_folium(carte, height=300, use_container_width=True, returned_objects=["last_object_clicked_tooltip"], key=f"carte_sites{S.get('tour_carte', 0)}") or {}
             ).get("last_object_clicked_tooltip")
     if clic != S.get("clic_site"):
         S.clic_site = clic
         if clic in codes:
             S.dossier = clic
-            S.tour_choix = S.get("tour_choix", 0) + 1
-    with st.expander("Voir la liste", icon=":material/list:"):
+    st.caption("Touchez un repère ou une ligne pour ouvrir le dossier. Repères : rouge, nouveau ; orange, en vérification ; rouge foncé, confirmé ; vert, traité.")
+
+    gauche, droite = st.columns([3, 7], gap="medium")
+    with gauche:
+        st.markdown(f"**{len(vus)} dossier{'s' if len(vus) > 1 else ''}**, le plus urgent en premier")
+        with st.container(height=min(620, 60 + 52 * len(vus)) if len(vus) > 1 else "content", border=False, key="liste_dossiers"):
+            for x in vus[:LISTE_MAX]:
+                st.button(f"{alertes.SITUATION[x['avis']][0]} **{x['nature']}** · {x['region'].replace(' ?', '')} · {x['statut']}", key="ouvrir" + x["code"], width="stretch",
+                          type="primary" if x["code"] == S.dossier else "secondary", on_click=_ouvrir, args=(x["code"],), help=f"{x['code']}, priorité {x['priorite'].lower()}, reçu le {_quand(x['recu'])}")
+            if len(vus) > LISTE_MAX:
+                st.caption(f"Les {LISTE_MAX} plus urgents sont affichés. Utilisez les filtres pour voir les autres.")
+    with droite:
+        _dossier(next(x for x in vus if x["code"] == S.dossier), moi, pilote, tous)
+
+    st.divider()
+    with st.expander("Tableau complet", icon=":material/table:"):
         lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Priorité proposée": x["priorite"], "Contrôle": x["avis"], "Points suspects": " ".join(x["contre"]), "Statut": x["statut"], "Région": x["region"], "Équipe": x["brigade"] or AUCUNE,
                    "Nature": x["nature"], "Touché": ", ".join(x["touches"]), "Service proposé": service(x["nature"]),
                    "Score du modèle (sur 100)": round(_indice(x) * 100), "Latitude": x["lat"], "Longitude": x["lon"], "Fictif": "oui" if x["fictif"] else ""} for x in vus]
         st.dataframe(lignes, hide_index=True)
         st.download_button("Télécharger la liste (CSV)", fichier_csv(lignes), "sites.csv", "text/csv", on_click="ignore")
-
     decides = [x for x in tous if x["statut"] in ("Confirmé", "Traité", "Rejeté")]
     if pilote and decides:
         with st.expander("Bilan des alertes vérifiées", icon=":material/fact_check:"):
@@ -161,19 +178,20 @@ def afficher(moi):
                            "Fausses alertes": sum(x["avis"] == a and x["statut"] == "Rejeté" for x in decides)} for a in alertes.SITUATION], hide_index=True)
             st.caption("Ce tableau montre si le contrôle aide vraiment : les fausses alertes devraient être surtout en rouge.")
 
-    st.divider()
-    noms = {x["code"]: f"{alertes.SITUATION[x['avis']][0]} {x['code']}, priorité {x['priorite'].lower()}, {x['nature']}, {x['statut']}" for x in vus}
-    cle = f"choix_dossier{hash(tuple(noms.items()))}_{S.get('tour_choix', 0)}"  # nouvelle clé quand un texte change, sinon la liste revient au premier dossier
 
-    def choisi():
-        S.dossier = S[cle]
-        _autre_dossier()
-
-    st.selectbox("Dossier ouvert", codes, index=codes.index(S.dossier), key=cle, on_change=choisi, format_func=noms.get)
-    code = S.dossier
-    _dossier(next(x for x in vus if x["code"] == code), moi, pilote, tous)
+def _ouvrir(code):
+    S.dossier = code
+    _autre_dossier()
 
 
+def _encore_actif(moi):
+    """Un bloc rechargé seul ne repasse pas par la porte d'entrée : on revérifie le compte avant d'écrire."""
+    a = base.agent(moi["id"])
+    if not a or a["jeton"] != moi["jeton"]:
+        st.rerun()
+
+
+@st.fragment
 def _controle(x, moi, clos):
     """Vraie ou fausse alerte : points suspects, points rassurants, puis décision de l'agent."""
     code, (rond, phrase) = x["code"], alertes.SITUATION[x["avis"]]
@@ -190,10 +208,12 @@ def _controle(x, moi, clos):
         motif = st.pills("Si c'est une fausse alerte, pourquoi ?", alertes.MOTIFS, key="motif" + code)
         a, b = st.columns(2)
         if a.button("Fausse alerte", icon=":material/block:", width="stretch", key="faux" + code, disabled=not motif, help=None if motif else "Choisissez d'abord une raison."):
+            _encore_actif(moi)
             base.changer(code, "Rejeté", f"Fausse alerte : {motif.lower()}", moi["id"])
             st.toast(f"{code} classé en fausse alerte.")
             st.rerun()
         if b.button("Alerte confirmée", icon=":material/check:", type="primary", width="stretch", key="vrai" + code):
+            _encore_actif(moi)
             base.changer(code, "Confirmé", "Alerte vérifiée par un agent", moi["id"])
             st.toast(f"{code} confirmé.")
             st.rerun()
@@ -227,6 +247,11 @@ def _dossier(x, moi, pilote, tous):
         return
     ailleurs = not pilote and x["brigade"] != moi["brigade"]  # visible, mais pas encore ou pas à cette équipe
     clos = ailleurs or (x["statut"] == "Traité" and not pilote)
+    st.subheader(f"{x['nature']}, {x['region'].replace(' ?', '').lower() if x['region'].startswith('Hors') else x['region']}", anchor=False)
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.badge(x["statut"], color=BADGE[x["statut"]])
+        st.badge("Priorité " + x["priorite"].lower(), color={"Haute": "red", "Moyenne": "orange"}.get(x["priorite"], "gray"))
+        st.caption(f"{code} · {x['brigade'] or AUCUNE}", width="content")
     if ailleurs and x["brigade"]:
         st.info(f"Dossier suivi par une autre équipe : {x['brigade']}. Vous pouvez le lire, pas le modifier.", icon=":material/visibility:")
     elif ailleurs and x["statut"] in base.STATUTS[:3]:

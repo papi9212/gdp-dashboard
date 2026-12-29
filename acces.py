@@ -22,6 +22,10 @@ MENUS = {"citoyen": {"": ["signaler", "mon_signalement", "transparence"]},
          "admin": {"Accès": ["comptes", "activite"], "Dossiers": ["agent", "lieux"]},
          "connexion": {},
          "recherche": {"": ["recherche"], "Analyser une image": _ANALYSE, "Comprendre": ["fiabilite", "sol"]}}
+BARRE = {"citoyen": ["signaler", "mon_signalement", "transparence"], "ministere": ["agent", "lieux", "suivi", "mot_de_passe"], "admin": ["comptes", "agent", "lieux", "activite"],
+         "recherche": ["recherche", "maisons", "mer", "suivi"], **{k: ["agent", s[2][-1] if k != "cadastre" else "maisons", "mot_de_passe"] for k, s in services.SERVICES.items()}}
+COURTS = {"signaler": "Signaler", "mon_signalement": "Suivre", "transparence": "Droits", "agent": "Sites", "lieux": "Lieux", "suivi": "Suivi", "mot_de_passe": "Compte", "comptes": "Comptes",
+          "activite": "Activité", "recherche": "Outils", "maisons": "Maisons", "mer": "Mer", "orpaillage_vue": "Orpaillage", "bois": "Forêt"}
 PAGES_AGENT = ("agent", "lieux", "comptes", "activite", "mot_de_passe")
 
 
@@ -60,6 +64,10 @@ def menu(page):
         if e == "citoyen":
             st.caption("**Urgence :** gendarmerie 123 ou 800 00 20 20, pompiers 18.")
         st.caption("Prototype de recherche. Thèse d'Ibrahima Diagne, ESP, UCAD, Dakar.")
+    if e in BARRE:
+        with st.container(key="barre_bas", horizontal=True, horizontal_alignment="distribute", gap=None):
+            for p in BARRE[e]:
+                st.page_link(S.pages[p], label=COURTS[p])
     with st.container(key="tete_page", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
         st.markdown(f"**{icone} {nom}**", width="content")
         if not S.get("agent"):

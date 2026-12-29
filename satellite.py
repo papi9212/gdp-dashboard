@@ -112,6 +112,7 @@ def _age(d):
     return f"il y a {j} jour{'s' if j > 1 else ''}" if j < 60 else f"il y a {j // 30} mois" if j < 730 else f"il y a {j // 365} ans"
 
 
+@st.fragment
 def montrer(lat, lon, cle):
     """Bouton, puis image la plus nette ou la plus récente. Rien n'est demandé au satellite avant l'appui."""
     if st.button("Voir le lieu par satellite", icon=":material/satellite_alt:", key="sat" + cle, type="primary", width="stretch"):

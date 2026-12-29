@@ -54,6 +54,7 @@ if S.get("sig_code"):
             st.rerun()
     st.stop()
 
+etapes = st.empty()
 with st.expander("Votre sécurité", icon=":material/shield:"):
     st.markdown("- Ne prenez aucun risque pour une photo, et ne vous approchez pas du site.\n"
                 "- L'application n'enregistre ni votre nom, ni votre numéro, seulement l'emplacement du site. Votre position est lue uniquement si vous appuyez sur « Mettre ma position sur la carte ».\n"
@@ -62,6 +63,17 @@ with st.expander("Votre sécurité", icon=":material/shield:"):
 
 S.setdefault("sig_pos", None)
 S.setdefault("sig_lieu", "")
+
+
+def montrer_etapes(photo, choix):
+    """Avancement : emplacement, photo, vérification."""
+    faits = [bool(S.sig_pos), photo, choix]
+    actif = next((i for i, f in enumerate(faits) if not f), 3)
+    etapes.html('<ol class="etapes">' + "".join(f'<li class="{"fait" if f else "actif" if i == actif else ""}"><span>{"✓" if f else i + 1}</span>{n}</li>'
+                                                for i, (f, n) in enumerate(zip(faits, ("Emplacement", "Photo", "Vérification")))) + "</ol>")
+
+
+montrer_etapes(False, False)
 st.subheader("1. L'emplacement du site", anchor=False)
 g = bouton_position(f"sig_gps{S.get('tour_signalement', 0)}")
 if g and g["t"] != S.get("sig_gps_t"):
@@ -111,6 +123,7 @@ if mode == PRENDRE:
     f = prendre_photo(f"prise{tour}")
 else:
     f = st.file_uploader("Photo de votre galerie, ou orthophoto", FORMATS, key=f"photo{tour}")
+montrer_etapes(bool(f), False)
 if not f:
     st.stop()
 if S.get("sig_vu") != f.file_id:
@@ -157,6 +170,7 @@ if "Personnes en danger" in touches:
 texte = st.text_area("Précisions (facultatif)", max_chars=1000, placeholder="Exemple : plusieurs puits au bord de la rivière, activité surtout la nuit.",
                      help="N'écrivez ni votre nom, ni celui d'une autre personne.")
 ok = st.checkbox("J'ai vérifié la photo et l'emplacement, et rien ne permet de m'identifier.")
+montrer_etapes(True, bool(ok and nature))
 if st.button("Envoyer le signalement", type="primary", icon=":material/send:", disabled=not (ok and S.sig_pos and nature)):
     if S.get("envois", 0) >= 5:
         st.error("Limite de cinq signalements atteinte pour cette visite.")

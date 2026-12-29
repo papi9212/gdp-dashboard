@@ -25,10 +25,10 @@ def _telecharger(nom, largeur, rapport):
     r = requests.get(f"https://commons.wikimedia.org/wiki/Special:FilePath/{quote(nom)}", params={"width": largeur}, timeout=12,
                      headers={"User-Agent": "these-drones-senegal/1.0 (https://github.com/papi9212/gdp-dashboard)"})
     r.raise_for_status()
-    return _cadrer(Image.open(io.BytesIO(r.content)), rapport)
+    return _cadrer(Image.open(io.BytesIO(r.content)), rapport, largeur)
 
 
-def _cadrer(im, rapport, haut=.5):
+def _cadrer(im, rapport, largeur=1280, haut=.5):
     im = im.convert("RGB")
     w, h = im.size
     if w / h > rapport:
@@ -37,16 +37,17 @@ def _cadrer(im, rapport, haut=.5):
     else:
         n = round(w / rapport)
         im = im.crop((0, round((h - n) * haut), w, round((h - n) * haut) + n))
+    im.thumbnail((1280, 1280) if rapport >= 1.5 and largeur > 1000 else (640, 640))
     b = io.BytesIO()
-    im.save(b, "JPEG", quality=84, optimize=True, progressive=True)
+    im.save(b, "WEBP", quality=80, method=6)
     return b.getvalue()
 
 
 def photo(cle, rapport=1.5):
-    """Octets JPEG. Sans réseau : un dessin de l'application."""
+    """Octets WebP. Sans réseau : un dessin de l'application."""
     nom, *_, secours = PHOTOS[cle]
     try:
-        return _telecharger(nom, 1920 if cle == "heros" else 960, rapport)
+        return _telecharger(nom, 1280 if cle in ("heros", "citoyen") else 960, rapport)
     except (requests.RequestException, OSError):
         return _cadrer(Image.open(EXEMPLES / secours), rapport)
 
