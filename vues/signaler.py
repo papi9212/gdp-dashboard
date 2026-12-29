@@ -12,6 +12,7 @@ from commun import FORMATS, coins_du_fichier, jpeg, lire_image, titre
 from detection import chercher_lieu, dessiner, detecter, gps_photo
 from ma_position import bouton_position
 from outils import position
+from prise_photo import prendre_photo, sur_telephone
 from territoire import NATURES, ORPAILLAGE, SECOURS, TOUCHES, region
 
 S = st.session_state
@@ -102,9 +103,14 @@ if clic and clic != S.get("sig_clic_carte"):
     st.rerun()
 
 st.subheader("2. La photo", anchor=False)
-f = st.file_uploader("Photo du site ou orthophoto", FORMATS, key=f"photo{S.get('tour_signalement', 0)}")
+PRENDRE, IMPORTER = ":material/photo_camera: Prendre une photo", ":material/upload: Importer une photo"
+mode = st.segmented_control("Votre photo", [PRENDRE, IMPORTER], default=PRENDRE if sur_telephone() else IMPORTER, key="mode_photo", label_visibility="collapsed", width="stretch") or IMPORTER
+tour = S.get("tour_signalement", 0)
+if mode == PRENDRE:
+    f = prendre_photo(f"prise{tour}")
+else:
+    f = st.file_uploader("Photo de votre galerie, ou orthophoto", FORMATS, key=f"photo{tour}")
 if not f:
-    st.caption("Sur téléphone, ce bouton permet aussi de prendre une photo.")
     st.stop()
 if S.get("sig_vu") != f.file_id:
     S.update(sig_vu=f.file_id, sig_flou=[], sig_clic=None, sig_photo=None)

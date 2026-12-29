@@ -1,0 +1,25 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
+body{margin:0;font-family:"Source Sans Pro","Source Sans 3",system-ui,sans-serif}
+button{width:100%;min-height:58px;border:0;border-radius:8px;background:#0E6B62;color:#fff;font-family:inherit;font-weight:600;font-size:17px;cursor:pointer;padding:12px}
+button:focus-visible{outline:3px solid #F2A541;outline-offset:-3px}button:disabled{opacity:.7}
+p{margin:8px 2px 0;font-size:15px;color:#9B1C1C}
+</style></head><body><button id="b" type="button">📷 Ouvrir l'appareil photo</button><input id="f" type="file" accept="image/*" capture="environment" hidden aria-label="Photo"><p id="m" role="status" hidden></p><script>
+const b=document.getElementById("b"),f=document.getElementById("f"),m=document.getElementById("m");
+const dire=(type,x={})=>parent.postMessage({isStreamlitMessage:true,type:"streamlit:"+type,...x},"*");
+const taille=()=>dire("setFrameHeight",{height:document.body.scrollHeight+2});
+b.onclick=()=>f.click();
+f.onchange=()=>{
+  if(!f.files[0])return;
+  b.disabled=true;b.textContent="Préparation de la photo…";m.hidden=true;
+  const u=URL.createObjectURL(f.files[0]),i=new Image();
+  const fin=(nom,t)=>{b.disabled=false;b.textContent=nom;m.hidden=!t;m.textContent=t||"";f.value="";URL.revokeObjectURL(u);taille()};
+  i.onload=()=>{ // redessinée : plus petite pour une connexion lente, et sans données cachées
+    const k=Math.min(1,2000/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");
+    c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+    dire("setComponentValue",{dataType:"json",value:{image:c.toDataURL("image/jpeg",.88).split(",")[1],t:Date.now()}});fin("📷 Reprendre la photo")};
+  i.onerror=()=>fin("📷 Ouvrir l'appareil photo","Cette photo n'a pas pu être lue. Essayez encore, ou importez une photo.");
+  i.src=u;
+};
+addEventListener("message",e=>{if(e.data.type==="streamlit:render")taille()});addEventListener("resize",taille);
+dire("componentReady",{apiVersion:1});taille();
+</script></body></html>
