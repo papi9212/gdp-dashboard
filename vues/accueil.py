@@ -7,7 +7,7 @@ from photos import credits, photo
 S, P = st.session_state, st.session_state.pages
 if S.get("agent"):
     st.switch_page(P["comptes" if S.agent["role"] == "admin" else "agent"])
-heros("Voir le Sénégal changer, depuis le ciel", "Signaler, vérifier et suivre l'orpaillage, la coupe de bois, les inondations et la mer qui avance.", photo("heros", 1.5))
+heros("Drones, satellites et IA au service du territoire sénégalais", "Signaler, vérifier et suivre l'orpaillage, la coupe de bois, les inondations et la mer qui avance.", photo("heros", 1.5))
 
 
 def entrer(e, texte, page, type_="primary", largeur="stretch"):

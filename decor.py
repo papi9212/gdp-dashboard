@@ -53,7 +53,7 @@ def fond():
 .st-key-heros img{{height:clamp(340px,36vw,440px);object-fit:cover;object-position:50% 85%;border-radius:0;display:block}}
 [class*="st-key-porte_"] [data-testid="stFullScreenFrame"] div,.st-key-heros [data-testid="stFullScreenFrame"] div,[class*="st-key-porte_"] [data-testid="stImage"],.st-key-heros [data-testid="stImage"],[class*="st-key-porte_"] [data-testid="stImageContainer"],.st-key-heros [data-testid="stImageContainer"],.st-key-heros img{{width:100%!important;max-width:none!important}}
 .heros{{padding:clamp(22px,3.2vw,44px)}}
-.heros h1{{color:var(--encre);font-size:clamp(2.1rem,4vw,3.2rem);line-height:1.03;margin:0 0 .9rem;padding:0}}
+.heros h1{{color:var(--encre);font-size:clamp(1.9rem,3.3vw,2.75rem);line-height:1.03;margin:0 0 .9rem;padding:0}}
 .heros p{{color:var(--encre);font-size:1.12rem;line-height:1.5;margin:0}}
 @media(max-width:640px){{.st-key-heros img{{height:250px}}.st-key-heros [data-testid="stColumn"]:last-child{{border-left:0;border-top:2px solid var(--encre)}}}}
 [data-testid="stSidebarHeader"]{{margin-top:24px}}
