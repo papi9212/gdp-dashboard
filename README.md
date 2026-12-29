@@ -63,3 +63,14 @@ Un agent connecté peut enregistrer le lieu (table `lieux_suivis`) ; une brigade
 
 `mesures.py` réunit les marges mesurées, affichées dans `vues/fiabilite.py`. Bruit : écart-type de la part mesurée sur 8 variantes d'une même image (lumière, teinte, cadrage, compression), puis 1,96 x racine(2) x écart-type.
 Harmoniser les couleurs entre deux dates a été essayé et rejeté : cela effaçait une vraie coupe de bois (IoU de 0,94 à 0).
+
+### Réentraînement du 29 décembre 2026
+
+| Fichier | Usage | Données |
+|---|---|---|
+| `sol6.onnx` | Page « Occupation du sol », six classes | OpenEarthMap : 156 images de six villes africaines et 99 images avec de l'eau ; Accra gardée pour le test |
+| `mer_autres.onnx` | Page « Avancée de la mer », autre côte | `mer.onnx` réentraîné sur Saint-Louis et OpenEarthMap |
+| `inondation_haut.onnx` | Page « Inondations », vue d'en haut | `inondation.onnx` réentraîné sur Flood Area Segmentation, Yeumbeul, OpenEarthMap et des images de Dakar sans eau |
+
+`sol.onnx` (cinq classes) sert encore de deuxième avis pour la coupe de bois. Maisons et orpaillage : des modèles réentraînés ont été testés et rejetés, car moins bons à Médina Gounass ou en validation.
+OpenEarthMap : Xia et al., WACV 2023, https://zenodo.org/records/7223446 ; annotations en partie sous licence CC BY-NC-SA 4.0, donc usage non commercial.

@@ -7,16 +7,22 @@ from mesures import BRUIT
 NOMS = ["Terre", "Eau (mer, fleuve, lagune)"]
 COULEURS = [[214, 178, 120], [0, 90, 200]]
 LIMITES = ("Une partie des changements peut venir d'erreurs du modèle, de la marée, de la saison ou d'un décalage entre les images. "
-           "Le modèle a appris sur la Langue de Barbarie, à Saint-Louis : ailleurs, ses résultats ne sont pas validés.")
+           "Choisissez bien la côte : le modèle « Saint-Louis » se trompe beaucoup ailleurs.")
 
 titre("Avancée de la mer", "Ajoutez deux images de la même côte. L'outil montre où la terre est devenue de l'eau, et l'inverse.",
-      f"- Modèle U-Net (ResNet34), deux classes : terre et eau.\n- {LIMITES}\n"
+      f"- Modèle U-Net (ResNet34), deux classes : terre et eau. Deux versions, selon la côte.\n- {LIMITES}\n"
+      "- **Saint-Louis :** IoU de l'eau de 0,89 en validation, sur des images proches de celles de l'entraînement.\n"
+      "- **Autre côte :** IoU de l'eau de 0,41 sur 12 images de quatre régions jamais vues (Zanzibar, Monrovia, Tonga, Cox's Bazar), contre 0,24 avec le modèle de Saint-Louis. "
+      "L'eau annoncée est juste à 82 %, mais plus de la moitié de l'eau est manquée.\n"
       "- L'eau comprend aussi le fleuve et les lagunes : une saison humide peut ressembler à une avancée de la mer.")
+COTES = {"Saint-Louis": "mer.onnx", "Autre côte": "mer_autres.onnx"}
+cote = st.segmented_control("Quelle côte ?", list(COTES), default="Saint-Louis", key="mer_cote",
+                            help="Un modèle connaît bien Saint-Louis. L'autre a appris sur des côtes de plusieurs pays et se trompe moins ailleurs.") or "Saint-Louis"
 f = choisir("mer", ["Image la plus ancienne", "Image la plus récente"], ["saint_louis_1985.jpg", "saint_louis_2015.jpg"],
             ("Essayer avec Saint-Louis, 1985 et 2015", "Saint-Louis, 1985 et 2015"))
 if f:
     i1, i2 = deux_images(*f)
-    s1, s2 = analyser("mer.onnx", i1), analyser("mer.onnx", i2)
+    s1, s2 = analyser(COTES[cote], i1), analyser(COTES[cote], i2)
     zone = st.container()
     with st.expander("Ajouter les coordonnées pour obtenir des hectares", icon=":material/pin_drop:"):
         coins = saisir_coins("mer") or coins_du_fichier(f[1])

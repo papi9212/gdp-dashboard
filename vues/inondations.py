@@ -14,10 +14,10 @@ LIMITES = ("Outil non fiable à Dakar pour l'instant. Le modèle confond parfois
 S = st.session_state
 
 titre("Inondations", "Ajoutez une photo aérienne prise pendant l'inondation. L'outil colorie l'eau et, vue d'en haut, les maisons touchées.",
-      "- Modèle U-Net (ResNet34) : le modèle « Avancée de la mer » de la thèse, réentraîné sur 188 photos d'inondations et sur une partie de Yeumbeul.\n"
-      "- Sur 66 photos jamais vues (plusieurs pays) : IoU de 0,72 (marge à 95 % : 0,67 à 0,76). Une photo sur cinq est mal analysée. Le modèle « mer » d'origine n'obtenait que 0,12.\n"
+      "- Modèle U-Net (ResNet34) : le modèle « Avancée de la mer » de la thèse, réentraîné sur des photos d'inondations et sur une partie de Yeumbeul. Une version pour les vues d'en haut, une pour les photos inclinées.\n"
+      "- Sur 66 photos jamais vues (plusieurs pays) : IoU de 0,72 (marge à 95 % : 0,67 à 0,76). Une photo sur cinq est mal analysée. La version pour les vues d'en haut obtient 0,70 sur 59 photos de la même source. Le modèle « mer » d'origine n'obtenait que 0,12.\n"
       "- À Yeumbeul, sur la partie gardée pour le test : 83 % de l'eau annoncée est vraie, et 61 % de l'eau libre est trouvée. Une seule image, et l'eau sous les plantes est manquée.\n"
-      "- À Médina Gounass (Dakar), sur une orthophoto jamais vue : IoU de 0,09 seulement. Une grande route sèche est prise pour de l'eau et un étang sur deux est manqué.\n"
+      "- À Médina Gounass (Dakar), sur une orthophoto jamais vue : environ 6 % de la terre est encore prise pour de l'eau (11 % avant le réentraînement du 29 décembre), surtout une route sèche, et un étang sur deux est presque entièrement manqué.\n"
       "- **Vues très rapprochées** (quelques toits seulement) : résultats faux. Utilisez une image qui montre au moins un pâté de maisons.\n"
       "- Les maisons viennent du modèle « Maisons » de la thèse, qui se trompe aussi.\n"
       f"- {LIMITES}")
@@ -50,11 +50,19 @@ def nettoyer(m):
 def voir_eau(image):
     """Le modèle a appris à cette échelle : au-delà de 1000 pixels, l'image est réduite."""
     k = min(1, 1000 / max(h, w))
-    c = analyser("inondation.onnx", np.array(Image.fromarray(image).resize((round(w * k), round(h * k)), Image.BILINEAR)) if k < 1 else image)
+    c = analyser("inondation_haut.onnx" if dessus else "inondation.onnx", np.array(Image.fromarray(image).resize((round(w * k), round(h * k)), Image.BILINEAR)) if k < 1 else image)
     return np.array(Image.fromarray(c).resize((w, h), 0)) == 1
 
 
-eau = nettoyer(voir_eau(i1))
+def bord_noir(image):
+    """Grandes zones noires autour d'une orthophoto : hors de l'image, donc jamais de l'eau."""
+    num, n = ndimage.label(ndimage.binary_opening(image.max(-1) <= 5, iterations=2))
+    t = np.bincount(num.ravel(), minlength=n + 1)
+    t[0] = 0
+    return ndimage.binary_dilation((t > num.size * 0.005)[num], iterations=5)
+
+
+eau = nettoyer(voir_eau(i1) & ~bord_noir(i1))
 avant = voir_eau(i0) if i0 is not None else np.zeros_like(eau)
 crue = nettoyer(eau & ~avant)
 touche = bati = np.zeros_like(eau)
