@@ -49,7 +49,7 @@ def _cas_fictifs():
             (13.35, -12.72, "Dragues ou machines", "Bruit de moteur la nuit.", .55, "orpaillage", []),
             (12.98, -14.62, "Arbres coupés", "Plusieurs grands arbres abattus.", 0, "bois", []),
             (14.78, -17.31, "Inondation", "Rue sous l'eau après la pluie.", 0, "inondation", ["Personnes en danger"]),
-            (16.00, -16.51, "Avancée de la mer", "La mer touche les premières maisons.", 0, "mer", ["Pêche"]))):
+            (16.03, -16.47, "Avancée de la mer", "La mer touche les premières maisons.", 0, "mer", ["Pêche"]))):
         c = base.ajouter(la, lo, "Lieu fictif", n, "CAS FICTIF. " + t, [["Site (vu du ciel)", score]] if score else [], (EXEMPLES / f"vignette_{image}.jpg").read_bytes(), None, True, touches)
         if b and i < 1:
             _confier(c, b[0], "demo")
