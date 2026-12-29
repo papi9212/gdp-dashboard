@@ -26,4 +26,10 @@ with st.container(border=True, key="bloc_recherche"):
     a, b = st.columns([4, 1], vertical_alignment="center")
     a.markdown("**Découvrir les outils de la thèse.** Maisons et impôt, avancée de la mer, inondations, orpaillage, forêt. Ouvert à tous, sans compte.")
     b.page_link(P["recherche"], label="Ouvrir", icon=":material/science:")
+with st.container(border=True, key="bloc_admin"):
+    a, b = st.columns([4, 1], vertical_alignment="center")
+    a.markdown("**Administrateur.** Créer les comptes des agents et donner les mots de passe provisoires.")
+    if b.button("Me connecter", key="entrer_admin", icon=":material/admin_panel_settings:", width="stretch"):
+        S.porte = "admin"
+        st.switch_page(P["agent"])
 st.caption("Prototype de recherche. Thèse de doctorat d'Ibrahima Diagne, École Supérieure Polytechnique, Université Cheikh Anta Diop, Dakar. En cas d'urgence : gendarmerie 123 ou 800 00 20 20, pompiers 18.")
