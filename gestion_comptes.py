@@ -79,12 +79,17 @@ def gerer(moi):
                 st.rerun()
             with st.form("modifier" + c["id"]):
                 nom = st.text_input("Nom ou numéro", c["nom"], max_chars=80)
-                brig = st.text_input("Brigade", c["brigade"], max_chars=60) if c["role"] == "brigade" else None
+                roles = ["ministere", *services.TERRAIN]
+                role2 = st.selectbox("Service", roles, index=roles.index(c["role"]), format_func=base.ROLES.get)
+                brig = st.text_input("Brigade (agents de sécurité seulement)", c["brigade"] if c["role"] == "brigade" else "", max_chars=60)
                 if st.form_submit_button("Enregistrer les changements"):
-                    if not nom.strip() or (c["role"] == "brigade" and not brig.strip()):
-                        st.error("Le nom et la brigade ne peuvent pas être vides.")
+                    if not nom.strip():
+                        st.error("Le nom ne peut pas être vide.")
+                    elif role2 == "brigade" and not brig.strip():
+                        st.error("Indiquez la brigade de cet agent de sécurité.")
                     else:
-                        base.modifier_agent(c["id"], moi["id"], f"Compte {c['id']} modifié", nom=nom.strip(), **({"brigade": _brigade(brig)} if c["role"] == "brigade" else {}))
+                        base.modifier_agent(c["id"], moi["id"], f"Compte {c['id']} modifié ({base.ROLES[role2]})", nom=nom.strip(), role=role2,
+                                            brigade=services.equipe_de(role2, _brigade(brig) if role2 == "brigade" else None))
                         st.rerun()
             st.caption("Un compte désactivé perd l'accès tout de suite, même s'il est connecté. Son nom reste dans l'historique des dossiers.")
 

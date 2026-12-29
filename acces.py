@@ -85,7 +85,7 @@ def base_ouverte():
 
 
 def _connexion():
-    t, d = {"terrain": ("Agents de terrain", "Agents de sécurité, Eaux et Forêts, cadastre, service inondation : votre compte ouvre directement votre espace, avec vos sujets seulement."),
+    t, d = {**{k: (v[0], f"Accès réservé. Sujets suivis : {', '.join(v[1][:4]).lower()}.") for k, v in services.SERVICES.items()},
             "ministere": ("Ministère", "Accès réservé aux agents du ministère. Vous suivez tous les sites et les confiez aux services."),
             "admin": ("Administration", "Identifiant : **admin**. Le mot de passe est celui enregistré dans les Secrets de l'application.")}.get(
         S.get("porte"), ("Espace agent", "Réservé aux agents du ministère et des services de terrain. Chaque agent a son propre compte."))
@@ -102,6 +102,8 @@ def _connexion():
             a, r = base.connecter(ident, mdp)
             if a:
                 S.agent = {"id": a["id"], "jeton": a["jeton"], "t": time.time(), "role": a["role"], "nom": a["nom"], "brigade": a["brigade"]}
+                if S.get("porte") in services.SERVICES and a["role"] != S.porte:
+                    st.toast(f"Ce compte appartient à un autre espace : {ESPACES[a['role']][0]}.")
                 st.switch_page(S.pages["comptes" if a["role"] == "admin" else "agent"])
             st.error("Trop d'erreurs. Réessayez dans cinq minutes." if r == "bloque" else "Identifiant ou mot de passe incorrect.")
         st.caption("Mot de passe oublié : demandez-en un nouveau à l'administrateur.")

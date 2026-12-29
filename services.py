@@ -22,8 +22,10 @@ base.ROLES.update({"brigade": "Agent de sécurité (orpaillage)", "eaux_forets":
 
 
 def voit(moi, x):
-    """Un agent de terrain voit les signalements de ses sujets, et ceux que le ministère confie à son équipe."""
-    return moi["role"] not in SERVICES or x["nature"] in SERVICES[moi["role"]][1] or bool(moi["brigade"] and x["brigade"] == moi["brigade"])
+    """Un agent de terrain voit seulement ses sujets. Un sujet que personne ne suit (« Autre ») est vu par l'équipe choisie par le ministère."""
+    if moi["role"] not in SERVICES or x["nature"] in SERVICES[moi["role"]][1]:
+        return True
+    return not services_pour(x["nature"]) and bool(moi["brigade"] and x["brigade"] == moi["brigade"])
 
 
 def equipe_de(role, brigade=None):

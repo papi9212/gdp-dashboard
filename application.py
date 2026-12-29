@@ -1,7 +1,30 @@
 """Application unique de la thèse. L'accueil oriente vers un espace : citoyen, agents de sécurité, ministère ou recherche."""
+import importlib
+import sys
+from pathlib import Path
+
 import streamlit as st
 
-import decor
+
+@st.cache_resource(show_spinner=False)
+def _fichiers_lus():
+    return {}
+
+
+def _a_jour():
+    """L'hébergeur garde les anciens fichiers en mémoire après une mise à jour : on les relit dès que l'un d'eux change."""
+    ici, lus = Path(__file__).resolve().parent, _fichiers_lus()
+    dates = {p.stem: p.stat().st_mtime for p in ici.glob("*.py") if p.stem != "application"}
+    if lus != dates:
+        for _ in range(2):  # deux passages : les fichiers qui en utilisent d'autres sont relus après eux
+            for n in reversed([n for n in sys.modules if n in dates]):
+                importlib.reload(sys.modules[n])
+        lus.clear()
+        lus.update(dates)
+
+
+_a_jour()
+import decor  # noqa: E402
 
 st.set_page_config(page_title="Drones et IA pour le territoire", page_icon="🛰️", layout="wide")
 

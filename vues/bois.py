@@ -105,4 +105,4 @@ with haut:
     if coins:
         b.download_button("Carte pour SIG (GeoTIFF)", geotiff(carte, coins), "pertes_foret.tif", "image/tiff", on_click="ignore", width="stretch")
     if not st.session_state.get("agent"):
-        st.page_link(S.pages["signaler"], label="Envoyer un signalement aux agents", icon=":material/add_location_alt:")
+        st.page_link(S.pages["signaler"], label="Envoyer un signalement aux Eaux et Forêts", icon=":material/add_location_alt:")
