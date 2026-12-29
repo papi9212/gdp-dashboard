@@ -36,7 +36,7 @@ if __name__ == "__main__":
     def lot():
         X = np.empty((B, C, C, 4), "uint8")
         for j, k in enumerate(np.random.choice(len(tr), B, p=poids)):
-            a, b = np.random.randint(0, H[k][0] - C + 1), np.random.randint(0, H[k][1] - C + 1); X[j] = M[k, a:a+C, b:b+C]
+            a, b = np.random.randint(0, max(1, H[k][0] - C + 1)), np.random.randint(0, max(1, H[k][1] - C + 1)); X[j] = M[k, a:a+C, b:b+C]
         z = torch.from_numpy(X).cuda(non_blocking=True); x = z[..., :3].permute(0, 3, 1, 2).float() / 255; y = z[..., 3:].permute(0, 3, 1, 2).float()
         s = torch.exp(r(np.log(.27), 0., B)); th = torch.randint(0, 4, (B,), device="cuda") * np.pi / 2 + r(-.2, .2, B); f = (r(0, 1, B) < .5).float() * 2 - 1
         d = 1 - s; A = torch.zeros(B, 2, 3, device="cuda"); A[:, 0, 0] = s * th.cos() * f; A[:, 0, 1] = -s * th.sin(); A[:, 1, 0] = s * th.sin() * f; A[:, 1, 1] = s * th.cos(); A[:, 0, 2] = r(-1, 1, B) * d; A[:, 1, 2] = r(-1, 1, B) * d
