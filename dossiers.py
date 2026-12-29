@@ -163,8 +163,6 @@ def _controle(x, moi, clos):
         if x["pour"]:
             b.markdown("**Plutôt rassurant**\n" + "\n".join(f"- {t}" for t in x["pour"]))
         satellite.montrer(x["lat"], x["lon"], code)
-        st.link_button("Vue détaillée, plus ancienne (Google)", f"https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&zoom=17&center={x['lat']},{x['lon']}",
-                      icon=":material/zoom_in:", help="Plus nette, mais elle peut dater de plusieurs mois ou années.")
         if clos or x["statut"] not in ("Nouveau", "En vérification"):
             return
         motif = st.pills("Si c'est une fausse alerte, pourquoi ?", alertes.MOTIFS, key="motif" + code)

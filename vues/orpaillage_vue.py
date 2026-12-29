@@ -5,6 +5,8 @@ import streamlit as st
 from PIL import Image, ImageDraw
 from streamlit_folium import st_folium
 
+import importlib
+
 import satellite
 from commun import coins_du_fichier, lire_image, png, rapport, saisir_coins, titre
 from detection import CLASSES, chercher_lieu, detecter, gps_photo
@@ -21,6 +23,7 @@ def placer(position, lieu):
 st.session_state.setdefault("position", None)
 st.session_state.setdefault("lieu", "")
 
+importlib.reload(satellite)  # l'hébergeur garde l'ancien fichier en mémoire après une mise à jour
 titre("Orpaillage", "Ajoutez une photo ou une vue aérienne. L'outil encadre les indices possibles et prépare une fiche avec la position.",
       f"- Modèle YOLOv9 (GELAN-C).\n- {LIMITES}\n- Cette page n'enregistre et ne transmet rien : vous téléchargez vous-même le résultat.\n"
       "- Protégez les personnes : ne montrez pas de visage et ne notez pas votre nom dans la fiche si vous signalez un site.")
