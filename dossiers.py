@@ -11,6 +11,7 @@ import alertes
 import donnees as base
 import satellite
 import services
+import video
 from commun import EXEMPLES, jpeg, lire_image, rapport
 from outils import fichier_csv
 from territoire import priorite, region, service
@@ -179,6 +180,11 @@ def afficher(moi):
             st.caption("Ce tableau montre si le contrôle aide vraiment : les fausses alertes devraient être surtout en rouge.")
 
 
+@st.cache_data(show_spinner=False, max_entries=8, ttl=3600)
+def _film(code):
+    return video.lire(code)
+
+
 def _ouvrir(code):
     S.dossier = code
     _autre_dossier()
@@ -197,7 +203,7 @@ def _controle(x, moi, clos):
     code, (rond, phrase) = x["code"], alertes.SITUATION[x["avis"]]
     with st.container(border=True, key="bloc_controle"):
         st.markdown(f"**{rond} Contrôle de l'alerte : {x['avis'].lower()}.** {phrase}")
-        a, b = st.columns(2, gap="large")
+        a, b = st.columns(2, gap="large") if x["contre"] and x["pour"] else (st, st)
         if x["contre"]:
             a.markdown("**À contrôler**\n" + "\n".join(f"- {t}" for t in x["contre"]))
         if x["pour"]:
@@ -270,6 +276,9 @@ def _dossier(x, moi, pilote, tous):
         a, b = st.columns([3, 2], gap="large")
         with a:
             st.image(ph.photo_annotee or ph.photo, width="stretch")
+            if film := _film(code):
+                st.video(film, format="video/mp4", muted=True)
+                st.caption("Vidéo envoyée par la personne, sans le son.")
         with b:
             st.markdown(f"**{x['nature']}**, reçu le {x['recu']:%d/%m/%Y à %H:%M}")
             st.write(f"Priorité proposée : **{x['priorite']}**" + (f" ({', '.join(x['raisons'])})" if x["raisons"] else "") + ".")
@@ -379,4 +388,5 @@ def _dossier(x, moi, pilote, tous):
                 if st.button("Effacer définitivement", key="sup" + code):
                     base.supprimer(code, moi["id"])
                     alertes.oublier(code)
+                    video.oublier(code)
                     st.rerun()

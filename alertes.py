@@ -100,6 +100,7 @@ def analyser(tous, miniers):
     for x in tous:
         fort, moyen, pour, q, k = [], [], [], o.get(x["code"], {}), m[x["code"]]
         jumeaux = [y for y in tous if y is not x and k and m[y["code"]] and not (x["fictif"] and y["fictif"]) and meme_photo(k, m[y["code"]])]
+        nom = "Vidéo" if q.get("video") else "Photo"
         if jumeaux:
             fort.append("Même photo que " + ", ".join(y["code"] for y in jumeaux[:4]) + ".")
         if x["region"].startswith("Hors"):
@@ -110,9 +111,9 @@ def analyser(tous, miniers):
         if q.get("prise"):
             pour.append("Photo prise dans l'application, au moment du signalement.")
         elif q.get("age") is not None:
-            (moyen if q["age"] > 30 else pour).append(f"Photo prise il y a {q['age']} jours." if q["age"] > 1 else "Photo prise la veille ou le jour même.")
+            (moyen if q["age"] > 30 else pour).append(f"{nom} prise il y a {q['age']} jours." if q["age"] > 1 else f"{nom} prise la veille ou le jour même.")
         elif q:
-            moyen.append("Photo importée, sans date : elle peut venir d'internet ou d'une messagerie.")
+            moyen.append(f"{nom} importée, sans date : elle peut venir d'internet ou d'une messagerie.")
         if q.get("precision", 0) > 1000:
             moyen.append(f"Position peu précise : à {q['precision'] / 1000:.0f} km près.")
         if k and k["bandes"]:

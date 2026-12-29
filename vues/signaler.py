@@ -9,6 +9,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import alertes
 import donnees as base
+import video
 from commun import FORMATS, coins_du_fichier, jpeg, lire_image, titre
 from detection import chercher_lieu, dessiner, detecter, gps_photo
 from ma_position import bouton_position
@@ -47,6 +48,8 @@ if S.get("sig_code"):
         st.write("Notez ce code. C'est le seul moyen de suivre le signalement, et il ne révèle pas qui vous êtes.")
         st.write("Le ministère le reçoit maintenant dans son espace. Le service concerné le voit aussi tout de suite : agents de sécurité, Eaux et Forêts, cadastre ou service inondation.")
         st.code(S.sig_code, language=None)
+        if S.get("sig_sans_video"):
+            st.warning("L'image est enregistrée, mais la vidéo n'a pas pu l'être.")
         st.page_link(S.pages["mon_signalement"], label="Suivre ce signalement", icon=":material/search:")
         if st.button("Faire un autre signalement"):
             for k in [k for k in S if k.startswith("sig_")]:
@@ -115,11 +118,41 @@ if clic and clic != S.get("sig_clic_carte"):
     placer((clic["lat"], clic["lng"]), "Point choisi sur la carte")
     st.rerun()
 
-st.subheader("2. La photo", anchor=False)
-PRENDRE, IMPORTER = ":material/photo_camera: Prendre une photo", ":material/upload: Importer une photo"
-mode = st.segmented_control("Votre photo", [PRENDRE, IMPORTER], default=PRENDRE if sur_telephone() else IMPORTER, key="mode_photo", label_visibility="collapsed", width="stretch") or IMPORTER
-tour = S.get("tour_signalement", 0)
-if mode == PRENDRE:
+st.subheader("2. La photo ou la vidéo", anchor=False)
+PRENDRE, IMPORTER, FILMER = ":material/photo_camera: Photo", ":material/upload: Importer", ":material/videocam: Vidéo"
+mode = st.segmented_control("Votre photo ou vidéo", [PRENDRE, IMPORTER, FILMER], default=PRENDRE if sur_telephone() else IMPORTER, key="mode_photo", label_visibility="collapsed", width="stretch") or IMPORTER
+tour, v = S.get("tour_signalement", 0), None
+if mode == FILMER:
+    st.write(f"Filmez ou choisissez une vidéo courte : **{video.DUREE} secondes** au plus, 50 Mo. **Le son sera supprimé**, car une voix peut identifier quelqu'un.")
+    with st.container(key="choix_video"):
+        fv = st.file_uploader("Votre vidéo", list(video.FORMATS), key=f"video{tour}")
+    # sur téléphone, ce réglage propose directement de filmer
+    st.html("<script>(()=>{let n=0;const t=setInterval(()=>{document.querySelector('.st-key-choix_video input[type=file]')?.setAttribute('accept','video/*');if(++n>25)clearInterval(t)},200)})()</script>",
+            unsafe_allow_javascript=True)
+    f = None
+    if fv:
+        with st.spinner("Préparation de la vidéo : son supprimé, taille réduite, recherche d'indices…"):
+            v = video.preparer(fv.getvalue(), fv.name.rsplit(".", 1)[-1].lower())
+            if v and S.get("sig_video_vue") != fv.file_id:
+                S.sig_video_vue = fv.file_id
+                S.sig_image, S.sig_score = video.meilleure(v["images"], detecter)
+        if not v:
+            st.error("Cette vidéo n'a pas pu être lue. Essayez une vidéo plus courte, ou envoyez une photo.")
+        else:
+            st.video(v["video"], format="video/mp4", muted=True)
+            joindre = st.checkbox("Joindre la vidéo au signalement, sans le son", True, key="sig_joindre", help="Décochez pour envoyer seulement l'image choisie ci-dessous.")
+            if joindre:
+                st.warning("Le flou ne s'applique qu'à l'image, **pas à la vidéo**. Si on y reconnaît quelqu'un, décochez la case ci-dessus.", icon=":material/visibility:")
+            if len(v["images"]) > 1:
+                n = st.segmented_control("Image principale du dossier", range(len(v["images"])), format_func=lambda i: f"{i + 1}", key="sig_image", width="stretch")
+                n = S.get("sig_image_ok", 0) if n is None else n
+                S.sig_image_ok = n
+            else:
+                n = 0
+            if S.get("sig_score"):
+                st.caption("Le modèle a proposé l'image où il voit un indice d'orpaillage.")
+            f = video.fichier_image(v["images"][n], f"{fv.file_id}-{n}")
+elif mode == PRENDRE:
     f = prendre_photo(f"prise{tour}")
 else:
     f = st.file_uploader("Photo de votre galerie, ou orthophoto", FORMATS, key=f"photo{tour}")
@@ -127,17 +160,17 @@ montrer_etapes(bool(f), False)
 if not f:
     st.stop()
 if S.get("sig_vu") != f.file_id:
-    S.update(sig_vu=f.file_id, sig_flou=[], sig_clic=None, sig_photo=None, sig_origine=alertes.lire_origine(f, mode == PRENDRE))
+    S.update(sig_vu=f.file_id, sig_flou=[], sig_clic=None, sig_photo=None, sig_origine={"prise": False, "age": v["age"], "video": True} if v else alertes.lire_origine(f, mode == PRENDRE))
     coins = coins_du_fichier(f)
     if coins:
         S.sig_photo = (position(coins, .5, .5, 1, 1), "Centre de l'orthophoto")
-    elif gps := gps_photo(f):
-        S.sig_photo = (gps, "Position enregistrée dans la photo")
+    elif gps := (v["gps"] if v else gps_photo(f)):
+        S.sig_photo = (gps, "Position enregistrée dans la vidéo" if v else "Position enregistrée dans la photo")
     if S.sig_photo and not S.sig_pos:
         placer(*S.sig_photo)
         st.rerun()
 if S.get("sig_photo") and S.sig_pos and tuple(S.sig_photo[0]) != tuple(S.sig_pos):
-    if st.button("Utiliser plutôt la position contenue dans la photo", icon=":material/image:"):
+    if st.button("Utiliser plutôt la position contenue dans la vidéo" if v else "Utiliser plutôt la position contenue dans la photo", icon=":material/image:"):
         placer(*S.sig_photo)
         st.rerun()
 image = lire_image(f)
@@ -169,7 +202,7 @@ if "Personnes en danger" in touches:
     st.error(f"**N'attendez pas une réponse ici.** Appelez : {SECOURS}", icon=":material/emergency:")
 texte = st.text_area("Précisions (facultatif)", max_chars=1000, placeholder="Exemple : plusieurs puits au bord de la rivière, activité surtout la nuit.",
                      help="N'écrivez ni votre nom, ni celui d'une autre personne.")
-ok = st.checkbox("J'ai vérifié la photo et l'emplacement, et rien ne permet de m'identifier.")
+ok = st.checkbox("J'ai vérifié la photo, la vidéo si j'en envoie une, et l'emplacement, et rien ne permet de m'identifier.")
 montrer_etapes(True, bool(ok and nature))
 if st.button("Envoyer le signalement", type="primary", icon=":material/send:", disabled=not (ok and S.sig_pos and nature)):
     if S.get("envois", 0) >= 5:
@@ -193,6 +226,12 @@ if st.button("Envoyer le signalement", type="primary", icon=":material/send:", d
         alertes.garder_origine(code, o)
     except Exception:  # le signalement est déjà enregistré : ces précisions sont facultatives
         pass
+    S.sig_sans_video = False
+    if v and S.get("sig_joindre"):
+        try:
+            S.sig_sans_video = not video.garder(code, v["video"])
+        except Exception:
+            S.sig_sans_video = True
     S.envois = S.get("envois", 0) + 1
     S.tour_signalement = S.get("tour_signalement", 0) + 1
     S.sig_code = code
