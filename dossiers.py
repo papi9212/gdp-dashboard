@@ -9,6 +9,7 @@ from streamlit_folium import st_folium
 
 import alertes
 import donnees as base
+import satellite
 from commun import EXEMPLES, jpeg, lire_image, rapport
 from outils import fichier_csv
 from territoire import priorite, region, service
@@ -161,8 +162,11 @@ def _controle(x, moi, clos):
             a.markdown("**À contrôler**\n" + "\n".join(f"- {t}" for t in x["contre"]))
         if x["pour"]:
             b.markdown("**Plutôt rassurant**\n" + "\n".join(f"- {t}" for t in x["pour"]))
-        st.link_button("Voir le lieu vu du ciel", f"https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&zoom=17&center={x['lat']},{x['lon']}", icon=":material/satellite_alt:",
-                       help="Cherchez des trous, des bâches, de l'eau trouble ou des pistes récentes. L'image peut dater de plusieurs mois.")
+        a, b = st.columns(2)
+        b.link_button("Vue détaillée, plus ancienne (Google)", f"https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&zoom=17&center={x['lat']},{x['lon']}",
+                      icon=":material/zoom_in:", width="stretch", help="Plus nette, mais elle peut dater de plusieurs mois ou années.")
+        with a:
+            satellite.montrer(x["lat"], x["lon"], code)
         if clos or x["statut"] not in ("Nouveau", "En vérification"):
             return
         motif = st.pills("Si c'est une fausse alerte, pourquoi ?", alertes.MOTIFS, key="motif" + code)

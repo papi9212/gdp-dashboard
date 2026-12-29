@@ -5,6 +5,7 @@ import streamlit as st
 from PIL import Image, ImageDraw
 from streamlit_folium import st_folium
 
+import satellite
 from commun import coins_du_fichier, lire_image, png, rapport, saisir_coins, titre
 from detection import CLASSES, chercher_lieu, detecter, gps_photo
 from ma_position import bouton_position
@@ -88,6 +89,7 @@ with zone_carte:
         st.rerun()
     if pos:
         st.success(f"{lieu} : latitude {pos[0]:.5f}, longitude {pos[1]:.5f}")
+        satellite.montrer(*pos, "orp")
 
 with zone_indices:
     rendu = Image.fromarray(image)
