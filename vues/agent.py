@@ -1,7 +1,10 @@
+import importlib
+
 import dossiers
 import espaces
 from commun import titre
 
+importlib.reload(dossiers)  # l'hébergeur garde l'ancien fichier en mémoire après une mise à jour
 moi = espaces.exiger("brigade", "ministere", "admin")
 if moi["role"] == "brigade":
     titre(f"Sites confiés à ma brigade : {moi['brigade']}", "Ouvrez un dossier, ajoutez vos photos et vos mesures, puis écrivez votre rapport.")

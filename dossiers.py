@@ -48,9 +48,34 @@ def _cas_fictifs():
             base.confier(c, b[min(i, len(b) - 1)], "demo")
 
 
+def _combien(n):
+    return f"{n} signalements attendent d'être confiés" if n > 1 else "1 signalement attend d'être confié"
+
+
+def _a_confier(libres, moi):
+    """Envoi rapide d'un nouveau signalement à une brigade."""
+    with st.container(border=True, key="bloc_confier"):
+        st.markdown(f"**:material/assignment_ind: {_combien(len(libres)).capitalize()} à une brigade.** Tant que ce n'est pas fait, aucune brigade ne peut le voir.")
+        br = base.brigades()
+        if not br:
+            st.write("Aucune brigade n'existe encore. L'administrateur doit d'abord créer un compte d'agent de sécurité.")
+            return
+        a, b, c = st.columns([3, 2, 1], vertical_alignment="bottom")
+        x = a.selectbox("Signalement", libres, format_func=lambda x: f"{x['nature']}, {region(x['lat'], x['lon']) or 'hors du Sénégal ?'}, {_quand(x['recu'])} ({x['code']})", key="conf_site")
+        r = region(x["lat"], x["lon"])
+        n = b.selectbox("Brigade", br, index=br.index(r) if r in br else 0, key="conf_brigade" + x["code"], help="La brigade de la même région est proposée quand elle existe.")
+        if c.button("Confier", type="primary", width="stretch"):
+            base.confier(x["code"], n, moi["id"])
+            S.pop("conf_site", None)
+            st.toast(f"{x['code']} confié à la brigade {n}.")
+            st.rerun()
+
+
 def afficher(moi):
     pilote = moi["role"] in ("ministere", "admin")
-    tous = [x for x in base.liste() if pilote or (moi["brigade"] and x["brigade"] == moi["brigade"])]
+    recus = base.liste()
+    libres = [x for x in recus if not x["brigade"] and x["statut"] in base.STATUTS[:3]]
+    tous = [x for x in recus if pilote or (moi["brigade"] and x["brigade"] == moi["brigade"])]
     for x in tous:
         x["region"] = region(x["lat"], x["lon"]) or "Hors du Sénégal ?"
         x["pres"] = [y["code"] for y in tous if y["code"] != x["code"] and _metres(x, y) <= 1000]
@@ -58,11 +83,19 @@ def afficher(moi):
         x["attente"] = (base._maintenant() - x["recu"]).days if x["statut"] in ("Nouveau", "En vérification") else 0
     tous.sort(key=lambda x: (["Haute", "Moyenne", "Normale"].index(x["priorite"]), -x["attente"]))
     if not tous:
-        st.info("Aucun signalement pour l'instant." if pilote else "Aucun dossier n'est confié à votre brigade pour l'instant.")
+        if pilote:
+            st.info("Aucun signalement pour l'instant.")
+        else:
+            st.info("**Aucun dossier n'est confié à votre brigade pour l'instant.** Un nouveau signalement arrive d'abord au ministère, qui le confie à une brigade. "
+                    "Il apparaît ici juste après." + (f" En ce moment, {_combien(len(libres))} au ministère." if libres else ""))
         if pilote and not base.permanente() and st.button("Charger trois cas fictifs"):
             _cas_fictifs()
             st.rerun()
         return
+    if pilote and libres:
+        _a_confier(libres, moi)
+    elif libres:
+        st.caption(f"{_combien(len(libres)).capitalize()} au ministère.")
     choix = st.pills("Statut (nombre de sites)", base.STATUTS, selection_mode="multi", default=base.STATUTS[:3],
                      format_func=lambda s: f"{s} : {sum(x['statut'] == s for x in tous)}")
     b, r, d = st.columns(3, gap="large")

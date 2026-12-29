@@ -43,6 +43,7 @@ if S.get("sig_code"):
     with st.container(border=True, key="bloc_code"):
         st.subheader("Signalement enregistré", anchor=False)
         st.write("Notez ce code. C'est le seul moyen de suivre le signalement, et il ne révèle pas qui vous êtes.")
+        st.write("Le ministère le reçoit maintenant dans son espace, puis le confie à une brigade.")
         st.code(S.sig_code, language=None)
         st.page_link(S.pages["mon_signalement"], label="Suivre ce signalement", icon=":material/search:")
         if st.button("Faire un autre signalement"):
