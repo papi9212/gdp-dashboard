@@ -5,12 +5,12 @@ import requests
 import streamlit as st
 from PIL import Image
 from streamlit_folium import st_folium
-from streamlit_geolocation import streamlit_geolocation
 from streamlit_image_coordinates import streamlit_image_coordinates
 
 import donnees as base
 from commun import FORMATS, coins_du_fichier, jpeg, lire_image, titre
 from detection import chercher_lieu, dessiner, detecter, gps_photo
+from ma_position import bouton_position
 from outils import position
 from territoire import NATURES, ORPAILLAGE, SECOURS, TOUCHES, region
 
@@ -28,7 +28,7 @@ def flouter(image, zones):
 
 
 def placer(pos, lieu):
-    S.sig_pos, S.sig_lieu = pos, lieu
+    S.sig_pos, S.sig_lieu, S.sig_precision = pos, lieu, 0
 
 
 titre("Signaler un site", "Envoyez une photo et l'emplacement d'un site d'orpaillage, d'une coupe de bois ou d'une inondation. Aucun nom ni numéro n'est demandé.")
@@ -53,22 +53,72 @@ if S.get("sig_code"):
 
 with st.expander("Votre sécurité", icon=":material/shield:"):
     st.markdown("- Ne prenez aucun risque pour une photo, et ne vous approchez pas du site.\n"
-                "- L'application n'enregistre ni votre nom, ni votre numéro, ni votre position, seulement celle du site que vous choisissez.\n"
+                "- L'application n'enregistre ni votre nom, ni votre numéro, seulement l'emplacement du site. Votre position est lue uniquement si vous appuyez sur « Mettre ma position sur la carte ».\n"
                 "- La photo est recopiée sans ses données cachées. Vous pouvez flouter les visages, les plaques et tout ce qui vous désigne.\n"
                 "- L'hébergeur du site et votre opérateur peuvent garder des traces techniques de votre connexion : l'anonymat total n'est pas garanti.")
 
-st.subheader("1. La photo", anchor=False)
+S.setdefault("sig_pos", None)
+S.setdefault("sig_lieu", "")
+st.subheader("1. L'emplacement du site", anchor=False)
+g = bouton_position(f"sig_gps{S.get('tour_signalement', 0)}")
+if g and g["t"] != S.get("sig_gps_t"):
+    S.sig_gps_t = g["t"]
+    placer((g["lat"], g["lng"]), "Position choisie par la personne")
+    S.sig_precision = g["precision"]
+    st.rerun()
+st.caption("À utiliser si vous êtes sur le site. Ce point sera envoyé aux agents comme emplacement du site : si vous êtes chez vous, déplacez-le en touchant la carte.")
+if S.sig_pos:
+    r = region(*S.sig_pos)
+    st.success(f"{S.sig_lieu} : {S.sig_pos[0]:.5f}, {S.sig_pos[1]:.5f}{f' (région de {r})' if r else ''}. Corrigez sur la carte si besoin.")
+    if S.get("sig_precision", 0) > 200:
+        st.warning(f"Position peu précise : à {S.sig_precision} m près. Mettez-vous dehors et appuyez encore, ou touchez la carte au bon endroit.")
+    if not r:
+        st.warning("Ce point semble être hors du Sénégal, ou tout près de la frontière. Vérifiez-le sur la carte.")
+else:
+    st.caption("Vous n'êtes pas sur place ? Cherchez le village, puis touchez la carte à l'endroit du site.")
+with st.form("lieu", border=False):
+    a, b = st.columns([3, 1], vertical_alignment="bottom")
+    nom = a.text_input("Ville ou village le plus proche", placeholder="Kédougou")
+    if b.form_submit_button("Chercher", width="stretch") and nom.strip():
+        try:
+            r = chercher_lieu(nom.strip())
+        except requests.RequestException:
+            st.error("Le service de recherche ne répond pas. Cliquez sur la carte.")
+        else:
+            if r:
+                placer(r[:2], r[2])
+                st.rerun()
+            st.warning("Lieu introuvable. Cliquez sur la carte.")
+carte = folium.Map(location=S.sig_pos or [14.4974, -14.4524], zoom_start=(16 if S.get("sig_precision") else 12) if S.sig_pos else 6)
+if S.sig_pos:
+    folium.Marker(S.sig_pos).add_to(carte)
+    if S.get("sig_precision"):
+        folium.Circle(S.sig_pos, radius=S.sig_precision, weight=1, fill=True, fill_opacity=.12).add_to(carte)
+clic = (st_folium(carte, height=360, use_container_width=True, returned_objects=["last_clicked"], key="sig_carte") or {}).get("last_clicked")
+if clic and clic != S.get("sig_clic_carte"):
+    S.sig_clic_carte = clic
+    placer((clic["lat"], clic["lng"]), "Point choisi sur la carte")
+    st.rerun()
+
+st.subheader("2. La photo", anchor=False)
 f = st.file_uploader("Photo du site ou orthophoto", FORMATS, key=f"photo{S.get('tour_signalement', 0)}")
 if not f:
     st.caption("Sur téléphone, ce bouton permet aussi de prendre une photo.")
     st.stop()
 if S.get("sig_vu") != f.file_id:
-    S.update(sig_vu=f.file_id, sig_flou=[], sig_clic=None, sig_pos=None, sig_lieu="")
+    S.update(sig_vu=f.file_id, sig_flou=[], sig_clic=None, sig_photo=None)
     coins = coins_du_fichier(f)
     if coins:
-        placer(position(coins, .5, .5, 1, 1), "Centre de l'orthophoto")
+        S.sig_photo = (position(coins, .5, .5, 1, 1), "Centre de l'orthophoto")
     elif gps := gps_photo(f):
-        placer(gps, "Position enregistrée dans la photo")
+        S.sig_photo = (gps, "Position enregistrée dans la photo")
+    if S.sig_photo and not S.sig_pos:
+        placer(*S.sig_photo)
+        st.rerun()
+if S.get("sig_photo") and S.sig_pos and tuple(S.sig_photo[0]) != tuple(S.sig_pos):
+    if st.button("Utiliser plutôt la position contenue dans la photo", icon=":material/image:"):
+        placer(*S.sig_photo)
+        st.rerun()
 image = lire_image(f)
 h, w = image.shape[:2]
 floue = flouter(image, S.sig_flou)
@@ -89,43 +139,6 @@ if c and c.get("unix_time") != S.sig_clic:
     st.rerun()
 if S.sig_flou and st.button("Annuler le dernier flou", icon=":material/undo:"):
     S.sig_flou = S.sig_flou[:-1]
-    st.rerun()
-
-st.subheader("2. L'emplacement du site", anchor=False)
-if S.sig_pos:
-    r = region(*S.sig_pos)
-    st.success(f"{S.sig_lieu} : {S.sig_pos[0]:.5f}, {S.sig_pos[1]:.5f}{f' (région de {r})' if r else ''}. Corrigez sur la carte si besoin.")
-    if not r:
-        st.warning("Ce point semble être hors du Sénégal, ou tout près de la frontière. Vérifiez-le sur la carte.")
-else:
-    st.info("La photo ne contient pas de position. Cherchez un lieu, puis cliquez sur la carte.")
-with st.form("lieu", border=False):
-    a, b = st.columns([3, 1], vertical_alignment="bottom")
-    nom = a.text_input("Ville ou village le plus proche", placeholder="Kédougou")
-    if b.form_submit_button("Chercher", width="stretch") and nom.strip():
-        try:
-            r = chercher_lieu(nom.strip())
-        except requests.RequestException:
-            st.error("Le service de recherche ne répond pas. Cliquez sur la carte.")
-        else:
-            if r:
-                placer(r[:2], r[2])
-                st.rerun()
-            st.warning("Lieu introuvable. Cliquez sur la carte.")
-if st.checkbox("Je suis sur le site : utiliser la position de mon appareil"):
-    st.write("Cliquez sur la cible, puis acceptez :")
-    g = streamlit_geolocation()
-    if g and g.get("latitude") is not None and S.get("sig_gps") != (g["latitude"], g["longitude"]):
-        S.sig_gps = (g["latitude"], g["longitude"])
-        placer(S.sig_gps, "Position choisie par la personne")
-        st.rerun()
-carte = folium.Map(location=S.sig_pos or [14.4974, -14.4524], zoom_start=12 if S.sig_pos else 6)
-if S.sig_pos:
-    folium.Marker(S.sig_pos).add_to(carte)
-clic = (st_folium(carte, height=360, use_container_width=True, returned_objects=["last_clicked"], key="sig_carte") or {}).get("last_clicked")
-if clic and clic != S.get("sig_clic_carte"):
-    S.sig_clic_carte = clic
-    placer((clic["lat"], clic["lng"]), "Point choisi sur la carte")
     st.rerun()
 
 st.subheader("3. Vérifier et envoyer", anchor=False)

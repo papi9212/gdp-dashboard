@@ -4,10 +4,10 @@ import requests
 import streamlit as st
 from PIL import Image, ImageDraw
 from streamlit_folium import st_folium
-from streamlit_geolocation import streamlit_geolocation
 
 from commun import coins_du_fichier, lire_image, png, rapport, saisir_coins, titre
 from detection import CLASSES, chercher_lieu, detecter, gps_photo
+from ma_position import bouton_position
 from outils import fichier_csv, position
 
 LIMITES = ("En validation, le modèle trouve environ 4 indices sur 10 : une image sans détection ne prouve pas l'absence d'orpaillage. "
@@ -65,15 +65,10 @@ with st.form("recherche"):
                 st.warning("Lieu introuvable. Cliquez sur la carte.")
         if t:
             placer(t[:2], t[2])
-if st.checkbox("Utiliser la position GPS de mon appareil", help="Votre navigateur vous demandera votre accord. "
-               "Rien n'est enregistré, mais la position figure dans le CSV que vous téléchargez."):
-    st.write("Cliquez sur la cible, puis acceptez :")
-    g = streamlit_geolocation()
-    if g and g.get("latitude") is not None:
-        ici = (g["latitude"], g["longitude"])
-        if st.session_state.get("gps_vu") != ici:
-            st.session_state.gps_vu = ici
-            placer(ici, "Position GPS de l'appareil")
+g = bouton_position("gps")
+if g and g["t"] != st.session_state.get("gps_vu"):
+    st.session_state.gps_vu = g["t"]
+    placer((g["lat"], g["lng"]), "Position GPS de l'appareil")
 st.write("Vous pouvez aussi cliquer sur la carte pour placer le point exact.")
 zone_carte = st.container()
 

@@ -1,0 +1,21 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
+body{margin:0;font-family:"Source Sans Pro","Source Sans 3",system-ui,sans-serif}
+button{width:100%;min-height:54px;border:0;border-radius:8px;background:#0E6B62;color:#fff;font-family:inherit;font-weight:600;font-size:17px;cursor:pointer;padding:12px}
+button:hover{background:#0B4A47}button:focus-visible{outline:3px solid #F2A541;outline-offset:-3px}button:disabled{opacity:.7;cursor:wait}
+p{margin:8px 2px 0;font-size:15px;line-height:1.4;color:#9B1C1C}
+</style></head><body><button id="b" type="button">📍 Mettre ma position sur la carte</button><p id="m" role="status" hidden></p><script>
+const b=document.getElementById("b"),m=document.getElementById("m"),nom=b.textContent;
+const dire=(type,x={})=>parent.postMessage({isStreamlitMessage:true,type:"streamlit:"+type,...x},"*");
+const taille=()=>dire("setFrameHeight",{height:document.body.scrollHeight+2});
+const fin=t=>{b.disabled=false;b.textContent=nom;m.hidden=!t;m.textContent=t||"";taille()};
+b.onclick=()=>{
+  if(!navigator.geolocation)return fin("Cet appareil ne donne pas sa position. Cherchez un village ou touchez la carte.");
+  b.disabled=true;b.textContent="Recherche de votre position…";m.hidden=true;taille();
+  navigator.geolocation.getCurrentPosition(p=>{fin();dire("setComponentValue",{dataType:"json",value:{lat:p.coords.latitude,lng:p.coords.longitude,precision:Math.round(p.coords.accuracy),t:Date.now()}})},
+    e=>fin(e.code===1?"Position refusée. Autorisez la localisation pour ce site dans votre navigateur, puis appuyez encore. Vous pouvez aussi toucher la carte.":
+      "Position introuvable. Activez le GPS, mettez-vous dehors, puis appuyez encore. Vous pouvez aussi toucher la carte."),
+    {enableHighAccuracy:true,timeout:25000,maximumAge:0});
+};
+addEventListener("message",e=>{if(e.data.type==="streamlit:render")taille()});addEventListener("resize",taille);
+dire("componentReady",{apiVersion:1});taille();
+</script></body></html>
