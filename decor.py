@@ -41,6 +41,10 @@ def fond():
 .st-key-porte_citoyen [data-testid="stColumn"]:first-child,.st-key-porte_ministere [data-testid="stColumn"]:first-child{{border-right:2px solid var(--encre)}}
 .st-key-porte_citoyen h3{{font-size:1.75rem}}
 [class*="st-key-porte_"]>div:last-child:has(button){{margin-top:auto}}
+@media(min-width:641px){{.st-key-porte_citoyen [data-testid="stHorizontalBlock"],.st-key-porte_ministere [data-testid="stHorizontalBlock"]{{align-items:stretch;min-height:100%}}
+.st-key-porte_citoyen [data-testid="stColumn"]:first-child,.st-key-porte_ministere [data-testid="stColumn"]:first-child{{position:relative;min-height:190px;align-self:stretch}}
+.st-key-porte_citoyen [data-testid="stColumn"]:first-child div,.st-key-porte_ministere [data-testid="stColumn"]:first-child div{{position:static!important;overflow:visible!important}}
+.st-key-porte_citoyen [data-testid="stColumn"]:first-child img,.st-key-porte_ministere [data-testid="stColumn"]:first-child img{{position:absolute!important;inset:0;height:100%!important;object-fit:cover}}}}
 @media(max-width:640px){{.st-key-porte_citoyen [data-testid="stColumn"]:first-child,.st-key-porte_ministere [data-testid="stColumn"]:first-child{{border-right:0;border-bottom:2px solid var(--encre)}}}}
 .bande{{height:26px;border:2px solid var(--encre);border-radius:4px;background:url("{_lire('pirogue.svg')}") center/auto 100% repeat-x;margin:-.35rem 0 .6rem}}
 .st-key-heros{{border:2px solid var(--encre);border-radius:6px;overflow:hidden;background:var(--soleil)}}

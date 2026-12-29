@@ -18,7 +18,7 @@ def entrer(e, texte, page, type_="primary", largeur="stretch"):
 
 st.html("<style>" + "".join(f".st-key-porte_{e} h3,.st-key-porte_{e} h3 *{{color:{v[1]}}}" for e, v in acces.ESPACES.items()) + "</style>")
 with st.container(border=True, key="porte_citoyen"):
-    a, b = st.columns([1, 1], gap="medium", vertical_alignment="center")
+    a, b = st.columns([1, 1], gap="medium")
     a.image(photo("citoyen", 1.75), width="stretch")
     with b:
         st.markdown("### Vous avez vu quelque chose ?")
