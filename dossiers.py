@@ -184,13 +184,12 @@ def _dossier(x, moi, pilote, tous):
     with t[0]:
         a, b = st.columns([3, 2], gap="large")
         with a:
-            vue = st.segmented_control("Vue", ["Photo", "Indices encadrés"], default="Photo", key="v" + code, label_visibility="collapsed") if ph.photo_annotee else "Photo"
-            st.image(ph.photo_annotee if vue == "Indices encadrés" else ph.photo, width="stretch")
+            st.image(ph.photo_annotee or ph.photo, width="stretch")
         with b:
             st.markdown(f"**{x['nature']}**, reçu le {x['recu']:%d/%m/%Y à %H:%M}")
             st.write(f"Priorité proposée : **{x['priorite']}**" + (f" ({', '.join(x['raisons'])})" if x["raisons"] else "") + ".")
             st.write(f"Service proposé : {service(x['nature'])}")
-            st.write(f"Région : {x['region']}. Position : {x['lat']:.5f}, {x['lon']:.5f}")
+            st.write(f"Région : {x['region'].replace(' ?', '')}. Position : {x['lat']:.5f}, {x['lon']:.5f}")
             if x["region"] in ("Kédougou", "Tambacounda") and x["nature"] not in ("Arbres coupés", "Feu de brousse", "Inondation"):
                 st.caption("Activité minière suspendue jusqu'au 30 juin 2027 à moins de 500 m de la rive gauche de la Falémé. Vérifiez la distance sur une carte officielle, "
                            "et si le site a un permis.")
