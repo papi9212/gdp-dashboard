@@ -70,7 +70,8 @@ def destinataire():
 def _moteur(url):
     if url:
         url = url.replace("postgres://", "postgresql://", 1).replace("postgresql://", "postgresql+psycopg://", 1)
-        m = sa.create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2, connect_args={"connect_timeout": 10})
+        m = sa.create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2, pool_recycle=240,
+                             connect_args={"connect_timeout": 20, "prepare_threshold": None})  # Neon : base en veille et adresse « pooler »
     else:
         m = sa.create_engine("sqlite:///" + str(Path(tempfile.gettempdir()) / "signalements_demo.db"))
     _meta.create_all(m)
