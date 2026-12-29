@@ -150,21 +150,21 @@ if S.sig_flou and st.button("Annuler le dernier flou", icon=":material/undo:"):
     st.rerun()
 
 st.subheader("3. Vérifier et envoyer", anchor=False)
-nature = st.pills("Ce que vous avez vu", list(NATURES), default="Puits ou trous", format_func=lambda n: f"{NATURES[n][0]} {n}")
+nature = st.pills("Ce que vous avez vu", list(NATURES), format_func=lambda n: f"{NATURES[n][0]} {n}")
 touches = st.pills("Qui ou quoi est touché ? (facultatif, plusieurs choix)", list(TOUCHES), selection_mode="multi", format_func=lambda n: f"{TOUCHES[n]} {n}")
 if "Personnes en danger" in touches:
     st.error(f"**N'attendez pas une réponse ici.** Appelez : {SECOURS}", icon=":material/emergency:")
 texte = st.text_area("Précisions (facultatif)", max_chars=1000, placeholder="Exemple : plusieurs puits au bord de la rivière, activité surtout la nuit.",
                      help="N'écrivez ni votre nom, ni celui d'une autre personne.")
 ok = st.checkbox("J'ai vérifié la photo et l'emplacement, et rien ne permet de m'identifier.")
-if st.button("Envoyer le signalement", type="primary", icon=":material/send:", disabled=not (ok and S.sig_pos)):
+if st.button("Envoyer le signalement", type="primary", icon=":material/send:", disabled=not (ok and S.sig_pos and nature)):
     if S.get("envois", 0) >= 5:
         st.error("Limite de cinq signalements atteinte pour cette visite.")
         st.stop()
     with st.spinner("Recherche d'indices et enregistrement…"):
         trouves = detecter(floue, 0.25) if nature in ORPAILLAGE else []  # ce modèle ne connaît que l'orpaillage
         try:
-            code = base.ajouter(*S.sig_pos, S.sig_lieu, nature or "Autre", texte, [[n, round(s, 2)] for n, s, _ in trouves], jpeg(floue),
+            code = base.ajouter(*S.sig_pos, S.sig_lieu, nature, texte, [[n, round(s, 2)] for n, s, _ in trouves], jpeg(floue),
                                 jpeg(dessiner(floue, trouves)) if trouves else None, touches=touches)
         except Exception:
             st.error("Le signalement n'a pas été enregistré : la base de données ne répond pas. Réessayez dans quelques minutes.")
@@ -185,5 +185,7 @@ if st.button("Envoyer le signalement", type="primary", icon=":material/send:", d
     st.rerun()
 if not S.sig_pos:
     st.caption("Il manque l'emplacement du site.")
+elif not nature:
+    st.caption("Choisissez ce que vous avez vu.")
 elif not ok:
     st.caption("Cochez la case pour pouvoir envoyer.")

@@ -146,6 +146,7 @@ def afficher(moi):
         S.clic_site = clic
         if clic in codes:
             S.dossier = clic
+            S.tour_choix = S.get("tour_choix", 0) + 1
     with st.expander("Voir la liste", icon=":material/list:"):
         lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Priorité proposée": x["priorite"], "Contrôle": x["avis"], "Points suspects": " ".join(x["contre"]), "Statut": x["statut"], "Région": x["region"], "Équipe": x["brigade"] or AUCUNE,
                    "Nature": x["nature"], "Touché": ", ".join(x["touches"]), "Service proposé": service(x["nature"]),
@@ -161,8 +162,15 @@ def afficher(moi):
             st.caption("Ce tableau montre si le contrôle aide vraiment : les fausses alertes devraient être surtout en rouge.")
 
     st.divider()
-    code = st.selectbox("Dossier ouvert", codes, key="dossier", on_change=_autre_dossier,
-                        format_func=lambda c: next((f"{alertes.SITUATION[x['avis']][0]} {c}, priorité {x['priorite'].lower()}, {x['nature']}, {x['statut']}" for x in vus if x["code"] == c), c))
+    noms = {x["code"]: f"{alertes.SITUATION[x['avis']][0]} {x['code']}, priorité {x['priorite'].lower()}, {x['nature']}, {x['statut']}" for x in vus}
+    cle = f"choix_dossier{hash(tuple(noms.items()))}_{S.get('tour_choix', 0)}"  # nouvelle clé quand un texte change, sinon la liste revient au premier dossier
+
+    def choisi():
+        S.dossier = S[cle]
+        _autre_dossier()
+
+    st.selectbox("Dossier ouvert", codes, index=codes.index(S.dossier), key=cle, on_change=choisi, format_func=noms.get)
+    code = S.dossier
     _dossier(next(x for x in vus if x["code"] == code), moi, pilote, tous)
 
 
