@@ -82,7 +82,7 @@ def base_ouverte():
 
 
 def _connexion():
-    t, d = {"brigade": ("Agents de sécurité", "Accès réservé aux brigades d'intervention. Vous verrez seulement les sites confiés à votre brigade."),
+    t, d = {"brigade": ("Agents de sécurité", "Accès réservé aux brigades d'intervention. Vous verrez tous les sites d'orpaillage et les autres dossiers confiés à votre brigade."),
             "ministere": ("Ministère", "Accès réservé aux agents du ministère. Vous suivez tous les sites et les confiez aux brigades."),
             "admin": ("Administration", "Identifiant : **admin**. Le mot de passe est celui enregistré dans les Secrets de l'application.")}.get(
         S.get("porte"), ("Espace agent", "Réservé aux agents du ministère et aux brigades d'intervention. Chaque agent a son propre compte."))

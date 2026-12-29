@@ -23,7 +23,7 @@ with a:
     st.subheader("Vos données", anchor=False)
     st.markdown("- **Enregistré :** la photo nettoyée, la position du site, ce que vous avez choisi et écrit.\n"
                 "- **Jamais demandé :** votre nom, votre numéro, votre adresse.\n"
-                "- **Qui peut voir :** le ministère voit tout ; une brigade voit seulement les dossiers qui lui sont confiés.\n"
+                "- **Qui peut voir :** le ministère voit tout. Les brigades voient tous les signalements d'orpaillage, et les autres seulement s'ils leur sont confiés.\n"
                 "- **Effacement :** l'administrateur peut effacer un dossier. " + ("" if base.permanente() else "Dans cette démonstration, tout disparaît quand l'application redémarre.") + "\n"
                 "- **Limite :** l'application est hébergée hors du Sénégal. L'anonymat total n'est jamais garanti.")
 with b:

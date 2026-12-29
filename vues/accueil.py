@@ -9,7 +9,7 @@ if S.get("agent"):
 heros("Voir le Sénégal changer, depuis le ciel", "Signaler, vérifier et suivre ce qui abîme le territoire : orpaillage, coupe de bois, inondations.")
 st.subheader("Qui êtes-vous ?", anchor=False)
 PORTES = (("citoyen", "Je suis un citoyen", "J'ai vu un site d'orpaillage, une coupe de bois ou une inondation. Je le signale sans donner mon nom.", "Signaler un site", "signaler"),
-          ("brigade", "Je suis un agent de sécurité", "Je consulte les sites confiés à ma brigade, j'ajoute mes photos et mon rapport.", "Me connecter", "agent"),
+          ("brigade", "Je suis un agent de sécurité", "Je vois les sites d'orpaillage signalés, j'ajoute mes photos et mon rapport.", "Me connecter", "agent"),
           ("ministere", "Je suis un agent du ministère", "Je vois tous les sites, je les confie aux brigades et j'analyse des images.", "Me connecter", "agent"))
 st.html("<style>" + "".join(f".st-key-porte_{e}{{background:#FFFFFFF5;border-top:7px solid {espaces.ESPACES[e][1]}!important}}.st-key-porte_{e} h3,.st-key-porte_{e} h3 *{{color:{espaces.ESPACES[e][1]}}}"
                             for e, *_ in PORTES) + "</style>")

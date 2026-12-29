@@ -17,6 +17,8 @@ COULEUR = {"Nouveau": "red", "En vérification": "orange", "Confirmé": "darkred
 LIMITES = ("Les indices sont proposés par un modèle qui en manque beaucoup et donne de fausses alertes. Un signalement n'est pas une preuve : "
            "il doit être vérifié sur place avant toute action.")
 AUCUNE = "Non attribué"
+# Ces sujets sont visibles tout de suite par toutes les brigades ; les autres passent par le ministère.
+ORPAILLAGE = ("Puits ou trous", "Dragues ou machines", "Eau trouble ou poissons morts", "Produits chimiques", "Machines ou matériel", "Pollution de l'eau")
 
 
 def _indice(x):
@@ -55,7 +57,7 @@ def _combien(n):
 def _a_confier(libres, moi):
     """Envoi rapide d'un nouveau signalement à une brigade."""
     with st.container(border=True, key="bloc_confier"):
-        st.markdown(f"**:material/assignment_ind: {_combien(len(libres)).capitalize()} à une brigade.** Tant que ce n'est pas fait, aucune brigade ne peut le voir.")
+        st.markdown(f"**:material/assignment_ind: {_combien(len(libres)).capitalize()} à une brigade.** Les brigades voient déjà l'orpaillage et peuvent le prendre en charge. Les autres sujets leur restent cachés.")
         br = base.brigades()
         if not br:
             st.write("Aucune brigade n'existe encore. L'administrateur doit d'abord créer un compte d'agent de sécurité.")
@@ -75,7 +77,7 @@ def afficher(moi):
     pilote = moi["role"] in ("ministere", "admin")
     recus = base.liste()
     libres = [x for x in recus if not x["brigade"] and x["statut"] in base.STATUTS[:3]]
-    tous = [x for x in recus if pilote or (moi["brigade"] and x["brigade"] == moi["brigade"])]
+    tous = [x for x in recus if pilote or (moi["brigade"] and (x["brigade"] == moi["brigade"] or x["nature"] in ORPAILLAGE))]
     for x in tous:
         x["region"] = region(x["lat"], x["lon"]) or "Hors du Sénégal ?"
         x["pres"] = [y["code"] for y in tous if y["code"] != x["code"] and _metres(x, y) <= 1000]
@@ -86,23 +88,23 @@ def afficher(moi):
         if pilote:
             st.info("Aucun signalement pour l'instant.")
         else:
-            st.info("**Aucun dossier n'est confié à votre brigade pour l'instant.** Un nouveau signalement arrive d'abord au ministère, qui le confie à une brigade. "
-                    "Il apparaît ici juste après." + (f" En ce moment, {_combien(len(libres))} au ministère." if libres else ""))
+            st.info("**Aucun dossier pour l'instant.** Les signalements d'orpaillage apparaissent ici directement. Les autres (forêt, inondation) arrivent quand le ministère vous les confie."
+                    + (f" En ce moment, {_combien(len(libres))} au ministère." if libres else ""))
         if pilote and not base.permanente() and st.button("Charger trois cas fictifs"):
             _cas_fictifs()
             st.rerun()
         return
     if pilote and libres:
         _a_confier(libres, moi)
-    elif libres:
-        st.caption(f"{_combien(len(libres)).capitalize()} au ministère.")
+    elif n := sum(x["nature"] in ORPAILLAGE for x in libres):
+        st.info(f"**{n} site{'s' if n > 1 else ''} d'orpaillage sans brigade.** Ouvrez le dossier, puis cliquez sur « Prendre en charge ».", icon=":material/notification_important:")
     choix = st.pills("Statut (nombre de sites)", base.STATUTS, selection_mode="multi", default=base.STATUTS[:3],
                      format_func=lambda s: f"{s} : {sum(x['statut'] == s for x in tous)}")
     b, r, d = st.columns(3, gap="large")
     regs = r.multiselect("Région", sorted({x["region"] for x in tous}), placeholder="Toutes")
     mini = b.slider("Score minimum du modèle", 0, 100, 0, 5,
                     help="Score du meilleur indice trouvé sur la photo. À 0, les photos sans aucun indice restent visibles.")
-    noms = d.multiselect("Brigade", [AUCUNE] + base.brigades(), placeholder="Toutes") if pilote else []
+    noms = d.multiselect("Brigade", [AUCUNE] + base.brigades(), placeholder="Toutes")
     vus = [x for x in tous if x["statut"] in choix and _indice(x) * 100 >= mini and (not regs or x["region"] in regs) and (not noms or (x["brigade"] or AUCUNE) in noms)]
     if vieux := [x["code"] for x in tous if x["attente"] >= 7]:
         st.warning(f"Sans décision depuis 7 jours ou plus : {', '.join(vieux[:8])}.", icon=":material/schedule:")
@@ -138,6 +140,16 @@ def afficher(moi):
     _dossier(next(x for x in vus if x["code"] == code), moi, pilote, tous)
 
 
+def _prendre(code, brigade, auteur):
+    """Attribue un dossier encore libre. False si une autre brigade l'a pris entre-temps."""
+    with base.moteur().begin() as c:
+        ok = c.execute(base.SIG.update().where(base.SIG.c.code == code, base.SIG.c.brigade.is_(None)).values(brigade=brigade)).rowcount
+        if ok:
+            statut = c.scalar(base.sa.select(base.SIG.c.statut).where(base.SIG.c.code == code))
+            base._noter(c, code, statut, f"Dossier pris en charge par la brigade {brigade}", auteur)
+    return bool(ok)
+
+
 def _changer_statut(x, moi, pilote):
     permis = base.STATUTS if pilote else [s for s in base.STATUTS if s != "Traité"]
     with st.form("suivi" + x["code"]):
@@ -154,7 +166,19 @@ def _dossier(x, moi, pilote, tous):
     if ph is None:
         st.warning("Ce dossier vient d'être supprimé.")
         return
-    clos = x["statut"] == "Traité" and not pilote
+    ailleurs = not pilote and x["brigade"] != moi["brigade"]  # orpaillage visible, mais pas encore ou pas à cette brigade
+    clos = ailleurs or (x["statut"] == "Traité" and not pilote)
+    if ailleurs and x["brigade"]:
+        st.info(f"Dossier suivi par la brigade {x['brigade']}. Vous pouvez le lire, pas le modifier.", icon=":material/visibility:")
+    elif ailleurs and x["statut"] in base.STATUTS[:3]:
+        a, b = st.columns([3, 1], vertical_alignment="center")
+        a.write("**Ce site n'a pas encore de brigade.** En le prenant en charge, votre brigade devient responsable du dossier. Le ministère le verra.")
+        if b.button("Prendre en charge", type="primary", width="stretch", key="prendre" + code):
+            if _prendre(code, moi["brigade"], moi["id"]):
+                st.toast(f"{code} : pris en charge par la brigade {moi['brigade']}.")
+            else:
+                st.toast("Une autre brigade vient de prendre ce dossier.")
+            st.rerun()
     surf = [i for i in reversed(inter) if i["surface"] is not None]
     t = st.tabs(["Infos", "Évolution", "Interventions", "Rapports"])
     with t[0]:
@@ -190,7 +214,9 @@ def _dossier(x, moi, pilote, tous):
                             st.rerun()
                 else:
                     st.caption("Aucune brigade : l'administrateur doit d'abord créer un compte de brigade.")
-            if clos:
+            if ailleurs:
+                pass
+            elif clos:
                 st.success("Dossier clos par le ministère : il n'est plus modifiable.")
             else:
                 _changer_statut(x, moi, pilote)
