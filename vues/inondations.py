@@ -21,8 +21,6 @@ titre("Inondations", "Ajoutez une photo aérienne prise pendant l'inondation. L'
       "- **Vues très rapprochées** (quelques toits seulement) : résultats faux. Utilisez une image qui montre au moins un pâté de maisons.\n"
       "- Les maisons viennent du modèle « Maisons » de la thèse, qui se trompe aussi.\n"
       f"- {LIMITES}")
-st.warning("**Pas fiable à Dakar pour l'instant.** Sur une image de Médina Gounass, l'outil a pris une route de sable sèche pour de l'eau et manqué un étang. "
-           "Comparez toujours le résultat avec l'image d'origine.", icon=":material/warning:")
 a, b = st.columns(2)
 f1 = a.file_uploader("Image pendant l'inondation", FORMATS, key="ino_f1")
 f0 = b.file_uploader("Même zone avant l'inondation (facultatif)", FORMATS, key="ino_f0", help="Permet de ne pas compter l'eau déjà là : mer, fleuve, bassin.")
@@ -124,4 +122,3 @@ with haut:
         b.download_button("Carte pour SIG (GeoTIFF)", geotiff(carte, coins), "inondation.tif", "image/tiff", on_click="ignore", width="stretch")
     if not st.session_state.get("agent"):
         st.page_link(S.pages["signaler"], label="Envoyer un signalement aux agents", icon=":material/add_location_alt:")
-    st.caption(LIMITES)

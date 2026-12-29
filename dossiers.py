@@ -188,7 +188,7 @@ def _dossier(x, moi, pilote, tous):
             st.image(ph.photo_annotee if vue == "Indices encadrés" else ph.photo, width="stretch")
         with b:
             st.markdown(f"**{x['nature']}**, reçu le {x['recu']:%d/%m/%Y à %H:%M}")
-            st.write(f"Priorité proposée : **{x['priorite']}**" + (f" ({', '.join(x['raisons'])})" if x["raisons"] else "") + ". À confirmer par un agent.")
+            st.write(f"Priorité proposée : **{x['priorite']}**" + (f" ({', '.join(x['raisons'])})" if x["raisons"] else "") + ".")
             st.write(f"Service proposé : {service(x['nature'])}")
             st.write(f"Région : {x['region']}. Position : {x['lat']:.5f}, {x['lon']:.5f}")
             if x["region"] in ("Kédougou", "Tambacounda") and x["nature"] not in ("Arbres coupés", "Feu de brousse", "Inondation"):
@@ -198,7 +198,7 @@ def _dossier(x, moi, pilote, tous):
                 st.caption(x["lieu"])
             st.link_button("Itinéraire vers le site", f"https://www.google.com/maps/dir/?api=1&destination={x['lat']},{x['lon']}", icon=":material/directions:")
             st.text(x["description"] or "Aucune précision donnée.")
-            st.write("Indices du modèle : " + (", ".join(f"{n} ({s * 100:.0f} / 100)" for n, s in x["indices"][:6]) or "aucun, ce qui ne prouve rien") + ".")
+            st.write("Indices du modèle : " + (", ".join(f"{n} ({s * 100:.0f} / 100)" for n, s in x["indices"][:6]) or "aucun") + ".")
             st.write(f"Brigade : {x['brigade'] or AUCUNE}")
             if x["pres"]:
                 st.info(f"À moins de 1 km : {', '.join(x['pres'][:5])}. Il peut s'agir du même site.")
@@ -227,7 +227,6 @@ def _dossier(x, moi, pilote, tous):
                     if st.form_submit_button("Publier la réponse"):
                         base.repondre(code, rep.strip(), moi["id"])
                         st.rerun()
-        st.caption(LIMITES)
     with t[1]:
         if surf:
             st.markdown("**Surface estimée par les agents (hectares)**")

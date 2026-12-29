@@ -132,7 +132,6 @@ with o1:
         if coins:
             b.download_button("Carte pour SIG (GeoTIFF)", geotiff(colorer(classes, COULEURS), coins), "bati.tif", "image/tiff", on_click="ignore",
                               width="stretch")
-        st.caption(LIMITES)
 
 with o2:
     f = choisir("bati2", ["Image la plus ancienne", "Image la plus récente"], [], None)

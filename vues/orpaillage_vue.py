@@ -129,4 +129,3 @@ with zone_indices:
         c.download_button("Image annotée (PNG)", png(np.array(rendu)), "detections.png", "image/png", on_click="ignore", width="stretch")
     if not st.session_state.get("agent"):
         st.page_link(st.session_state.pages["signaler"], label="Envoyer un signalement aux agents", icon=":material/add_location_alt:")
-    st.caption(LIMITES)

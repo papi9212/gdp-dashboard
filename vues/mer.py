@@ -54,4 +54,3 @@ if f:
         b.download_button("Carte des changements (PNG)", png(carte), "changements.png", "image/png", on_click="ignore", width="stretch")
         if coins:
             c.download_button("Carte pour SIG (GeoTIFF)", geotiff(carte, coins), "changements.tif", "image/tiff", on_click="ignore", width="stretch")
-        st.caption(LIMITES)
