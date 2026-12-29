@@ -2,7 +2,6 @@ import streamlit as st
 
 from commun import (analyser, avant_apres, carte_changements, choisir, coins_du_fichier, deux_images, geotiff, legende, pourcent,
                     png, rapport, saisir_coins, superposer, surface_pixel, titre)
-from mesures import BRUIT
 
 NOMS = ["Terre", "Eau (mer, fleuve, lagune)"]
 COULEURS = [[214, 178, 120], [0, 90, 200]]
@@ -34,8 +33,8 @@ if f:
         c = st.columns(3)
         for col, n, x in ((c[0], "Terre devenue eau", perdu), (c[1], "Eau devenue terre", gagne), (c[2], "Bilan pour la terre", gagne - perdu)):
             col.metric(n, pourcent(x), detail(x), delta_color="off", delta_arrow="off", border=True, help="Part de l'image entière.")
-        if abs(gagne - perdu) * 100 <= BRUIT["Mer et eau"]:
-            st.info(f"**Ce bilan ne suffit pas pour conclure.** Le modèle peut varier de {BRUIT['Mer et eau']} points même quand rien ne change. "
+        if abs(gagne - perdu) * 100 <= (bruit := 16 if cote == "Saint-Louis" else 5):
+            st.info(f"**Ce bilan ne suffit pas pour conclure.** Le modèle peut varier de {bruit} points même quand rien ne change. "
                     "Regardez la carte : une grande zone d'un seul bloc est plus crédible que des petites taches.", icon=":material/lightbulb:")
         vue = st.segmented_control("Vue", ["Images", "Terre et eau", "Changements"], default="Terre et eau", key="mer_vue",
                                    label_visibility="collapsed") or "Terre et eau"

@@ -19,6 +19,7 @@ from mesures import BRUIT
 THEMES = {
     "Maisons": ("Part bâtie", "le bâti", "Le modèle prend parfois du sable pour des maisons."),
     "Mer et eau": ("Part en eau", "l'eau", "La marée et la saison changent aussi la quantité d'eau."),
+    "Mer, autre côte": ("Part en eau", "l'eau", "Ce modèle est plus stable, mais il manque plus de la moitié de l'eau sur les côtes de test."),
     "Inondations": ("Part inondée", "l'eau", "Le sable lisse est parfois pris pour de l'eau boueuse."),
     "Forêt": ("Part de végétation verte", "la végétation verte", "Comparez des images du même mois : en saison sèche, la végétation verdit moins."),
 }
@@ -45,9 +46,9 @@ def mesurer(theme, image):
         return verdure(image)
     if theme == "Inondations":
         k = min(1, 1000 / max(h, w))
-        c = analyser("inondation.onnx", np.array(Image.fromarray(image).resize((round(w * k), round(h * k)))) if k < 1 else image) == 1
+        c = analyser("inondation_haut.onnx", np.array(Image.fromarray(image).resize((round(w * k), round(h * k)))) if k < 1 else image) == 1
         return np.array(Image.fromarray(c.astype("uint8")).resize((w, h), 0)) > 0
-    return analyser("bati.onnx", image) == 0 if theme == "Maisons" else analyser("mer.onnx", image) == 1
+    return analyser("bati.onnx", image) == 0 if theme == "Maisons" else analyser("mer_autres.onnx" if theme == "Mer, autre côte" else "mer.onnx", image) == 1
 
 
 def _propre(m):

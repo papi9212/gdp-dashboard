@@ -2,8 +2,8 @@
 
 # Changement minimal détectable, en points : 1,96 x racine(2) x écart-type de la part mesurée quand la MÊME image
 # change seulement de lumière, de teinte, de cadrage (quelques pixels) et de compression. 8 variantes par image.
-BRUIT = {"Maisons": 22, "Mer et eau": 16, "Inondations": 17, "Forêt": 23}
-IMAGES_BRUIT = {"Maisons": 2, "Mer et eau": 3, "Inondations": 9, "Forêt": 4}
+BRUIT = {"Maisons": 22, "Mer et eau": 16, "Mer, autre côte": 5, "Inondations": 14, "Forêt": 23}
+IMAGES_BRUIT = {"Maisons": 2, "Mer et eau": 3, "Mer, autre côte": 3, "Inondations": 9, "Forêt": 4}
 
 # Part inondée : écart entre le modèle et la vérité, sur 66 photos de test
 MARGE_INONDATION = 20
@@ -13,6 +13,8 @@ FIABILITE = [
      "À retenir": "Une photo sur cinq a un IoU sous 0,5. Ne vaut pas pour Dakar : voir la ligne suivante."},
     {"Outil": "Inondations à Dakar", "Testé sur": "1 orthophoto de Médina Gounass, étangs seulement", "Résultat": "IoU 0,14 (0,12 avant)", "Marge (95 %)": "Impossible avec une image",
      "À retenir": "Échec : une route sèche est encore prise pour de l'eau, mais deux fois moins qu'avant le réentraînement. Référence approximative."},
+    {"Outil": "Inondations à Yeumbeul", "Testé sur": "1 partie d'orthophoto, vue d'en haut", "Résultat": "IoU 0,41", "Marge (95 %)": "Impossible avec une image",
+     "À retenir": "55 % de l'eau annoncée est vraie, 61 % de l'eau libre est trouvée."},
     {"Outil": "Maisons", "Testé sur": "1 orthophoto de Yeumbeul", "Résultat": "IoU 0,46 (satellite), 0,50 (drone)", "Marge (95 %)": "Impossible avec une image",
      "À retenir": "Trouve presque tout le bâti, mais voit du bâti là où il n'y en a pas."},
     {"Outil": "Maisons", "Testé sur": "1 orthophoto de Médina Gounass, jamais vue", "Résultat": "IoU 0,69 (satellite)", "Marge (95 %)": "Impossible avec une image",

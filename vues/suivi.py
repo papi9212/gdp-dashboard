@@ -1,3 +1,4 @@
+import importlib
 from datetime import date
 
 import numpy as np
@@ -5,9 +6,12 @@ import streamlit as st
 from PIL import Image
 
 import evolution as suivis
+import mesures as marges
 from commun import FORMATS, Exemple, avant_apres, coins_du_fichier, legende, lire_image, png, pourcent, rapport, surface_pixel, titre
-from evolution import THEMES
-from mesures import BRUIT
+
+importlib.reload(marges)  # l'hébergeur garde l'ancien fichier en mémoire après une mise à jour
+importlib.reload(suivis)
+THEMES, BRUIT = suivis.THEMES, marges.BRUIT
 
 S = st.session_state
 MAXI = 8
@@ -17,7 +21,8 @@ titre("Suivi dans le temps", "Ajoutez plusieurs images du même lieu, prises à 
       + ", ".join(f"{t.lower()} {b} points" for t, b in BRUIT.items()) + ". Estimé sur 2 à 9 images par thème : c'est un ordre de grandeur.\n"
       "- Les images doivent avoir exactement le même cadrage.\n"
       "- Rien n'est gardé sur cette page. Téléchargez le fichier de suivi pour continuer plus tard.")
-theme = st.segmented_control("Que voulez-vous suivre ?", list(THEMES), default="Mer et eau" if "suivi_theme" not in S else None, key="suivi_theme") or "Mer et eau"
+theme = st.segmented_control("Que voulez-vous suivre ?", list(THEMES), default="Mer et eau" if "suivi_theme" not in S else None, key="suivi_theme",
+                             format_func=lambda t: "Mer, Saint-Louis" if t == "Mer et eau" else t) or "Mer et eau"
 nom_mesure, _, limite = THEMES[theme]
 fichiers = st.file_uploader(f"Images du même lieu (2 à {MAXI})", FORMATS, accept_multiple_files=True, key="suivi_f",
                             help="Astuce : mettez la date dans le nom du fichier, par exemple yeumbeul_2024-08-15.jpg.")
@@ -121,12 +126,12 @@ if len(images) > 1:
         st.write("Plus le bleu est foncé, plus la zone a été inondée souvent.")
     else:
         et, inverse = suivis.etapes(theme, masques)
-        cs = suivis.palette(len(et), theme == "Mer et eau")
+        cs = suivis.palette(len(et), theme.startswith("Mer"))
         for z, col in zip(et, cs):
             fond[z] = col
         fond[inverse] = (60, 160, 80) if theme == "Forêt" else (150, 110, 190)
-        mot = {"Maisons": "Bâti apparu", "Mer et eau": "Devenu eau", "Forêt": "Végétation perdue"}[theme]
-        noms = [f"{mot} entre {x} et {y}" for x, y in zip(txt, txt[1:])] + [{"Maisons": "Plus bâti", "Mer et eau": "Redevenu terre", "Forêt": "Végétation revenue"}[theme]]
+        mot = {"Maisons": "Bâti apparu", "Mer et eau": "Devenu eau", "Mer, autre côte": "Devenu eau", "Forêt": "Végétation perdue"}[theme]
+        noms = [f"{mot} entre {x} et {y}" for x, y in zip(txt, txt[1:])] + [{"Maisons": "Plus bâti", "Mer et eau": "Redevenu terre", "Mer, autre côte": "Redevenu terre", "Forêt": "Végétation revenue"}[theme]]
         coul = cs + [(60, 160, 80) if theme == "Forêt" else (150, 110, 190)]
         st.dataframe([{"Période": n, "Part de l'image": pourcent(float(z.mean()))} for n, z in zip(noms, [*et, inverse])], hide_index=True)
     carte = fond.clip(0, 255).astype("uint8")

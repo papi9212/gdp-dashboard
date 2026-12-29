@@ -1,3 +1,4 @@
+import importlib
 import time
 
 import streamlit as st
@@ -6,8 +7,11 @@ import donnees as base
 import gestion_comptes as comptes
 import dossiers as sites
 import evolution as suivis
+import mesures
 from commun import titre
 
+importlib.reload(mesures)  # l'hébergeur garde l'ancien fichier en mémoire après une mise à jour
+importlib.reload(suivis)
 S = st.session_state
 TITRES = {"admin": "Administration", "ministere": "Accès ministère", "brigade": "Accès brigade d'intervention"}
 
