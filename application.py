@@ -26,9 +26,9 @@ P = {n: st.Page(f"vues/{n}.py", title=t, icon=i, default=n == "accueil") for n, 
     ("sol", "Occupation du sol (essai)", ":material/science:"))}
 st.session_state.pages = P
 
-import espaces  # noqa: E402  (après set_page_config)
+import acces  # noqa: E402  (après set_page_config)
 
 decor.fond()
 page = st.navigation(list(P.values()), position="hidden")
-espaces.menu(next(n for n, p in P.items() if p == page))
+acces.menu(next(n for n, p in P.items() if p == page))
 page.run()

@@ -1,4 +1,4 @@
-"""Carte des sites et dossier d'un site, selon l'accès : ministère, brigade ou administrateur."""
+"""Carte des sites et dossier d'un site, selon l'accès."""
 import io
 import math
 
@@ -10,6 +10,7 @@ from streamlit_folium import st_folium
 import alertes
 import donnees as base
 import satellite
+import services
 from commun import EXEMPLES, jpeg, lire_image, rapport
 from outils import fichier_csv
 from territoire import priorite, region, service
@@ -19,8 +20,6 @@ COULEUR = {"Nouveau": "red", "En vérification": "orange", "Confirmé": "darkred
 LIMITES = ("Les indices sont proposés par un modèle qui en manque beaucoup et donne de fausses alertes. Un signalement n'est pas une preuve : "
            "il doit être vérifié sur place avant toute action.")
 AUCUNE = "Non attribué"
-# Ces sujets sont visibles tout de suite par toutes les brigades ; les autres passent par le ministère.
-ORPAILLAGE = ("Puits ou trous", "Dragues ou machines", "Eau trouble ou poissons morts", "Produits chimiques", "Machines ou matériel", "Pollution de l'eau")
 
 
 def _indice(x):
@@ -42,72 +41,87 @@ def _metres(x, y):
 
 
 def _cas_fictifs():
-    photo = (EXEMPLES / "vignette_orpaillage.jpg").read_bytes()
-    b = base.brigades()
-    for i, (la, lo, n, t, s) in enumerate(((12.62, -12.05, "Puits ou trous", "Plusieurs trous récents.", .62),
-                                           (12.71, -11.62, "Eau trouble ou poissons morts", "Eau trouble en aval.", .41),
-                                           (13.35, -12.72, "Dragues ou machines", "Bruit de moteur la nuit.", .55))):
-        c = base.ajouter(la, lo, "Lieu fictif", n, "CAS FICTIF. " + t, [["Site (vu du ciel)", s]], photo, None, True, (["Jardins ou champs"], ["Eau de boisson", "Pêche"], [])[i])
-        if b and i < 2:
-            base.confier(c, b[min(i, len(b) - 1)], "demo")
+    """Six cas : trois pour l'orpaillage, puis forêt, inondation et mer."""
+    b = services.equipes("Puits ou trous")
+    for i, (la, lo, n, t, score, image, touches) in enumerate((
+            (12.62, -12.05, "Puits ou trous", "Plusieurs trous récents.", .62, "orpaillage", ["Jardins ou champs"]),
+            (12.71, -11.62, "Eau trouble ou poissons morts", "Eau trouble en aval.", .41, "orpaillage", ["Eau de boisson", "Pêche"]),
+            (13.35, -12.72, "Dragues ou machines", "Bruit de moteur la nuit.", .55, "orpaillage", []),
+            (12.98, -14.62, "Arbres coupés", "Plusieurs grands arbres abattus.", 0, "bois", []),
+            (14.78, -17.31, "Inondation", "Rue sous l'eau après la pluie.", 0, "inondation", ["Personnes en danger"]),
+            (16.00, -16.51, "Avancée de la mer", "La mer touche les premières maisons.", 0, "mer", ["Pêche"]))):
+        c = base.ajouter(la, lo, "Lieu fictif", n, "CAS FICTIF. " + t, [["Site (vu du ciel)", score]] if score else [], (EXEMPLES / f"vignette_{image}.jpg").read_bytes(), None, True, touches)
+        if b and i < 1:
+            _confier(c, b[0], "demo")
+
+
+def _bouton_fictifs(tous):
+    if not base.permanente() and not any(x["fictif"] for x in tous) and st.button("Charger six cas fictifs", icon=":material/science:", help="Orpaillage, forêt, inondation et mer, pour la démonstration."):
+        _cas_fictifs()
+        st.rerun()
 
 
 def _combien(n):
     return f"{n} signalements attendent d'être confiés" if n > 1 else "1 signalement attend d'être confié"
 
 
+def _confier(code, equipe, auteur):
+    with base.moteur().begin() as c:
+        c.execute(base.SIG.update().where(base.SIG.c.code == code).values(brigade=equipe))
+        base._noter(c, code, c.scalar(base.sa.select(base.SIG.c.statut).where(base.SIG.c.code == code)), f"Dossier confié : {equipe}" if equipe else "Dossier retiré à son équipe", auteur)
+
+
 def _a_confier(libres, moi):
-    """Envoi rapide d'un nouveau signalement à une brigade."""
+    """Envoi rapide d'un nouveau signalement à une équipe."""
     with st.container(border=True, key="bloc_confier"):
-        st.markdown(f"**:material/assignment_ind: {_combien(len(libres)).capitalize()} à une brigade.** Les brigades voient déjà l'orpaillage et peuvent le prendre en charge. Les autres sujets leur restent cachés.")
-        br = base.brigades()
-        if not br:
-            st.write("Aucune brigade n'existe encore. L'administrateur doit d'abord créer un compte d'agent de sécurité.")
-            return
+        st.markdown(f"**:material/assignment_ind: {_combien(len(libres)).capitalize()} à une équipe.** Chaque service voit déjà ses propres sujets et peut les prendre en charge.")
         a, b, c = st.columns([3, 2, 1], vertical_alignment="bottom")
         x = a.selectbox("Signalement", libres, format_func=lambda x: f"{x['nature']}, {region(x['lat'], x['lon']) or 'hors du Sénégal ?'}, {_quand(x['recu'])} ({x['code']})", key="conf_site")
-        r = region(x["lat"], x["lon"])
-        n = b.selectbox("Brigade", br, index=br.index(r) if r in br else 0, key="conf_brigade" + x["code"], help="La brigade de la même région est proposée quand elle existe.")
-        if c.button("Confier", type="primary", width="stretch"):
-            base.confier(x["code"], n, moi["id"])
+        r, br = services.simple(region(x["lat"], x["lon"])), services.equipes(x["nature"])
+        n = b.selectbox("Équipe", br, index=next((i for i, e in enumerate(br) if services.simple(e) == r), 0) if br else None, key="conf_brigade" + x["code"], disabled=not br,
+                        placeholder="Aucune équipe", help="Seules les équipes qui suivent ce sujet sont proposées, avec d'abord celle de la même région.")
+        if not br:
+            st.caption(f"Aucun compte pour ce sujet. L'administrateur doit créer un agent : {services.services_pour(x['nature']) or 'un service'}.")
+        if c.button("Confier", type="primary", width="stretch", disabled=not br):
+            _confier(x["code"], n, moi["id"])
             S.pop("conf_site", None)
-            st.toast(f"{x['code']} confié à la brigade {n}.")
+            st.toast(f"{x['code']} confié : {n}.")
             st.rerun()
 
 
 def afficher(moi):
     pilote = moi["role"] in ("ministere", "admin")
     recus = base.liste()
-    libres = [x for x in recus if not x["brigade"] and x["statut"] in base.STATUTS[:3]]
-    tous = [x for x in recus if pilote or (moi["brigade"] and (x["brigade"] == moi["brigade"] or x["nature"] in ORPAILLAGE))]
+    libres = [x for x in recus if services.voit(moi, x) and not x["brigade"] and x["statut"] in base.STATUTS[:3]]
+    tous = [x for x in recus if services.voit(moi, x)]
     for x in tous:
         x["region"] = region(x["lat"], x["lon"]) or "Hors du Sénégal ?"
         x["pres"] = [y["code"] for y in tous if y["code"] != x["code"] and _metres(x, y) <= 1000]
         x["priorite"], x["raisons"] = priorite(x)
         x["attente"] = (base._maintenant() - x["recu"]).days if x["statut"] in ("Nouveau", "En vérification") else 0
-    alertes.analyser(tous, ORPAILLAGE)
+    alertes.analyser(tous, services.ORPAILLAGE)
     tous.sort(key=lambda x: (["Haute", "Moyenne", "Normale"].index(x["priorite"]), -x["attente"]))
     if not tous:
         if pilote:
             st.info("Aucun signalement pour l'instant.")
         else:
-            st.info("**Aucun dossier pour l'instant.** Les signalements d'orpaillage apparaissent ici directement. Les autres (forêt, inondation) arrivent quand le ministère vous les confie."
-                    + (f" En ce moment, {_combien(len(libres))} au ministère." if libres else ""))
-        if pilote and not base.permanente() and st.button("Charger trois cas fictifs"):
-            _cas_fictifs()
-            st.rerun()
+            st.info(f"**Aucun dossier pour l'instant.** Les signalements de vos sujets apparaissent ici directement : {', '.join(services.SERVICES[moi['role']][1][:4]).lower()}.")
+        if pilote:
+            _bouton_fictifs(tous)
         return
+    if pilote:
+        _bouton_fictifs(tous)
     if pilote and libres:
         _a_confier(libres, moi)
-    elif n := sum(x["nature"] in ORPAILLAGE for x in libres):
-        st.info(f"**{n} site{'s' if n > 1 else ''} d'orpaillage sans brigade.** Ouvrez le dossier, puis cliquez sur « Prendre en charge ».", icon=":material/notification_important:")
+    elif n := len(libres):
+        st.info(f"**{n} dossier{'s' if n > 1 else ''} sans équipe.** Ouvrez le dossier, puis cliquez sur « Prendre en charge ».", icon=":material/notification_important:")
     choix = st.pills("Statut (nombre de sites)", base.STATUTS, selection_mode="multi", default=base.STATUTS[:3],
                      format_func=lambda s: f"{s} : {sum(x['statut'] == s for x in tous)}")
     b, r, d, v = st.columns(4, gap="medium")
     regs = r.multiselect("Région", sorted({x["region"] for x in tous}), placeholder="Toutes")
     mini = b.slider("Score minimum du modèle", 0, 100, 0, 5,
                     help="Score du meilleur indice trouvé sur la photo. À 0, les photos sans aucun indice restent visibles.")
-    noms = d.multiselect("Brigade", [AUCUNE] + base.brigades(), placeholder="Toutes")
+    noms = d.multiselect("Équipe", [AUCUNE] + sorted({x["brigade"] for x in tous if x["brigade"]}), placeholder="Toutes")
     avis = v.multiselect("Contrôle", list(alertes.SITUATION), placeholder="Tous", format_func=lambda a: f"{alertes.SITUATION[a][0]} {a}",
                          help="Aide à repérer les fausses alertes. L'agent décide toujours.")
     vus = [x for x in tous if (not avis or x["avis"] in avis) and x["statut"] in choix and _indice(x) * 100 >= mini and (not regs or x["region"] in regs) and (not noms or (x["brigade"] or AUCUNE) in noms)]
@@ -133,7 +147,7 @@ def afficher(moi):
         if clic in codes:
             S.dossier = clic
     with st.expander("Voir la liste", icon=":material/list:"):
-        lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Priorité proposée": x["priorite"], "Contrôle": x["avis"], "Points suspects": " ".join(x["contre"]), "Statut": x["statut"], "Région": x["region"], "Brigade": x["brigade"] or AUCUNE,
+        lignes = [{"Code": x["code"], "Reçu (heure de Dakar)": _quand(x["recu"]), "Priorité proposée": x["priorite"], "Contrôle": x["avis"], "Points suspects": " ".join(x["contre"]), "Statut": x["statut"], "Région": x["region"], "Équipe": x["brigade"] or AUCUNE,
                    "Nature": x["nature"], "Touché": ", ".join(x["touches"]), "Service proposé": service(x["nature"]),
                    "Score du modèle (sur 100)": round(_indice(x) * 100), "Latitude": x["lat"], "Longitude": x["lon"], "Fictif": "oui" if x["fictif"] else ""} for x in vus]
         st.dataframe(lignes, hide_index=True)
@@ -178,12 +192,12 @@ def _controle(x, moi, clos):
 
 
 def _prendre(code, brigade, auteur):
-    """Attribue un dossier encore libre. False si une autre brigade l'a pris entre-temps."""
+    """Attribue un dossier encore libre. False si une autre équipe l'a pris entre-temps."""
     with base.moteur().begin() as c:
         ok = c.execute(base.SIG.update().where(base.SIG.c.code == code, base.SIG.c.brigade.is_(None)).values(brigade=brigade)).rowcount
         if ok:
             statut = c.scalar(base.sa.select(base.SIG.c.statut).where(base.SIG.c.code == code))
-            base._noter(c, code, statut, f"Dossier pris en charge par la brigade {brigade}", auteur)
+            base._noter(c, code, statut, f"Dossier pris en charge : {brigade}", auteur)
     return bool(ok)
 
 
@@ -203,18 +217,18 @@ def _dossier(x, moi, pilote, tous):
     if ph is None:
         st.warning("Ce dossier vient d'être supprimé.")
         return
-    ailleurs = not pilote and x["brigade"] != moi["brigade"]  # orpaillage visible, mais pas encore ou pas à cette brigade
+    ailleurs = not pilote and x["brigade"] != moi["brigade"]  # visible, mais pas encore ou pas à cette équipe
     clos = ailleurs or (x["statut"] == "Traité" and not pilote)
     if ailleurs and x["brigade"]:
-        st.info(f"Dossier suivi par la brigade {x['brigade']}. Vous pouvez le lire, pas le modifier.", icon=":material/visibility:")
+        st.info(f"Dossier suivi par une autre équipe : {x['brigade']}. Vous pouvez le lire, pas le modifier.", icon=":material/visibility:")
     elif ailleurs and x["statut"] in base.STATUTS[:3]:
         a, b = st.columns([3, 1], vertical_alignment="center")
-        a.write("**Ce site n'a pas encore de brigade.** En le prenant en charge, votre brigade devient responsable du dossier. Le ministère le verra.")
+        a.write("**Ce dossier n'a pas encore d'équipe.** En le prenant en charge, votre équipe devient responsable du dossier. Le ministère le verra.")
         if b.button("Prendre en charge", type="primary", width="stretch", key="prendre" + code):
             if _prendre(code, moi["brigade"], moi["id"]):
-                st.toast(f"{code} : pris en charge par la brigade {moi['brigade']}.")
+                st.toast(f"{code} : pris en charge, {moi['brigade']}.")
             else:
-                st.toast("Une autre brigade vient de prendre ce dossier.")
+                st.toast("Une autre équipe vient de prendre ce dossier.")
             st.rerun()
     _controle(x, moi, clos)
     surf = [i for i in reversed(inter) if i["surface"] is not None]
@@ -236,21 +250,21 @@ def _dossier(x, moi, pilote, tous):
             st.link_button("Itinéraire vers le site", f"https://www.google.com/maps/dir/?api=1&destination={x['lat']},{x['lon']}", icon=":material/directions:")
             st.text(x["description"] or "Aucune précision donnée.")
             st.write("Indices du modèle : " + (", ".join(f"{n} ({s * 100:.0f} / 100)" for n, s in x["indices"][:6]) or "aucun") + ".")
-            st.write(f"Brigade : {x['brigade'] or AUCUNE}")
+            st.write(f"Équipe : {x['brigade'] or AUCUNE}")
             if x["pres"]:
                 st.info(f"À moins de 1 km : {', '.join(x['pres'][:5])}. Il peut s'agir du même site.")
             if pilote:
-                br = base.brigades()
-                if br:
+                br = services.equipes(x["nature"])
+                if br or x["brigade"]:
                     opts = [AUCUNE] + sorted(set(br) | ({x["brigade"]} if x["brigade"] else set()))
                     with st.form("confier" + code):
                         n = st.selectbox("Confier à", opts, index=opts.index(x["brigade"] or AUCUNE))
                         if st.form_submit_button("Confier le dossier"):
                             if (n if n != AUCUNE else None) != x["brigade"]:
-                                base.confier(code, None if n == AUCUNE else n, moi["id"])
+                                _confier(code, None if n == AUCUNE else n, moi["id"])
                             st.rerun()
                 else:
-                    st.caption("Aucune brigade : l'administrateur doit d'abord créer un compte de brigade.")
+                    st.caption("Aucune équipe ne suit ce sujet : l'administrateur doit d'abord créer un compte.")
             if ailleurs:
                 pass
             elif clos:
@@ -302,7 +316,7 @@ def _dossier(x, moi, pilote, tous):
                         c.image(p, width="stretch")
     with t[3]:
         a, b = st.columns(2, gap="large")
-        for col, genre, nom, droit in ((a, "brigade", "Rapport de la brigade", moi["role"] == "brigade" and not clos), (b, "ministère", "Rapport du ministère", pilote)):
+        for col, genre, nom, droit in ((a, "brigade", "Rapport de l'équipe", not pilote and not clos), (b, "ministère", "Rapport du ministère", pilote)):
             r = rap.get(genre)
             with col:
                 st.markdown(f"**{nom}**")
@@ -321,10 +335,10 @@ def _dossier(x, moi, pilote, tous):
         rapport(f"dossier_{code}.pdf", f"Dossier du site {code}" + (" (fictif)" if x["fictif"] else ""), ims,
                 [("Reçu le (heure de Dakar)", _quand(x["recu"])), ("Latitude, longitude", f"{x['lat']:.5f}, {x['lon']:.5f}"), ("Nature", x["nature"]), ("Touché", ", ".join(x["touches"]) or "non précisé"),
                  ("Priorité proposée", x["priorite"]), ("Service proposé", service(x["nature"])), ("Région", x["region"]), ("Statut", x["statut"]),
-                 ("Brigade", x["brigade"] or AUCUNE), ("Meilleur score du modèle", f"{_indice(x) * 100:.0f} / 100" if x["indices"] else "aucun"),
+                 ("Équipe", x["brigade"] or AUCUNE), ("Meilleur score du modèle", f"{_indice(x) * 100:.0f} / 100" if x["indices"] else "aucun"),
                  ("Dernière surface estimée", f"{surf[-1]['surface']:g} ha".replace(".", ",") if surf else "non mesurée"), ("Interventions", len(inter))],
                 LIMITES, "pdf" + code,
-                [(n, rap[g]["texte"]) for g, n in (("brigade", "Rapport de la brigade"), ("ministère", "Rapport du ministère")) if g in rap]
+                [(n, rap[g]["texte"]) for g, n in (("brigade", "Rapport de l'équipe"), ("ministère", "Rapport du ministère")) if g in rap]
                 + [(f"Intervention du {_quand(i['quand'])}, par {i['auteur']}", i["texte"]) for i in inter])
         if moi["role"] == "admin":
             with st.popover("Supprimer ce dossier", icon=":material/delete:", width="stretch"):

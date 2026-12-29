@@ -12,6 +12,7 @@ from PIL import Image
 from scipy import ndimage
 
 import donnees as base
+import services
 from commun import analyser
 from mesures import BRUIT
 
@@ -170,11 +171,11 @@ def enregistrer(moi, lieu, theme, mesures):
 
 
 def lieux(moi):
-    """{(lieu, thème, brigade): mesures} : tout pour le ministère, sa brigade seulement pour un agent de terrain."""
+    """{(lieu, thème, brigade): mesures} : tout pour le ministère, les thèmes de son service pour un agent de terrain."""
     _preparer()
     q = sa.select(LIEUX).order_by(LIEUX.c.date)
-    if moi["role"] == "brigade":
-        q = q.where(LIEUX.c.brigade == moi["brigade"])
+    if (t := services.themes(moi["role"])) is not None:
+        q = q.where(LIEUX.c.theme.in_(t))
     r = {}
     with base.moteur().connect() as c:
         for l in c.execute(q):
@@ -188,7 +189,7 @@ def page_agents(moi):
     if not tous:
         st.info("Aucun lieu suivi. Analysez des images dans « Suivi dans le temps », puis cliquez sur « Enregistrer dans l'espace agent ».")
         return
-    st.dataframe([{"Lieu": k[0], "Thème": k[1], "Brigade": k[2], "Dates": len(v), "Première mesure (%)": round(v[0]["part"] * 100, 1), "Dernière mesure (%)": round(v[-1]["part"] * 100, 1),
+    st.dataframe([{"Lieu": k[0], "Thème": k[1], "Service": k[2], "Dates": len(v), "Première mesure (%)": round(v[0]["part"] * 100, 1), "Dernière mesure (%)": round(v[-1]["part"] * 100, 1),
                    "Conclusion": "Changement net" if conclusion(k[1], v) == "net" else "Dans le bruit", "Évolution (points)": round(round(v[-1]["part"] * 100, 1) - round(v[0]["part"] * 100, 1), 1), "Dernière date": v[-1]["date"].strftime("%d/%m/%Y")} for k, v in tous.items()], hide_index=True)
     k = st.selectbox("Lieu", list(tous), format_func=lambda k: " / ".join(x for x in k if x))
     v = tous[k]
@@ -199,7 +200,7 @@ def page_agents(moi):
     st.caption(THEMES[k[1]][2])
     a, b = st.columns(2)
     a.download_button("Fichier de suivi (CSV)", exporter(k[0], k[1], v), "suivi.csv", "text/csv", on_click="ignore", width="stretch")
-    if moi["role"] != "brigade":
+    if moi["role"] not in services.SERVICES:
         with b.popover("Supprimer ce lieu", icon=":material/delete:", width="stretch"):
             st.write("Toutes ses mesures seront effacées.")
             if st.button("Effacer définitivement", key="sup_lieu"):

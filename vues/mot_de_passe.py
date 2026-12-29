@@ -1,7 +1,8 @@
-import espaces
+import acces
+import services
 from commun import titre
 
-moi = espaces.exiger("brigade", "ministere")
+moi = acces.exiger(*services.TERRAIN, "ministere")
 titre("Mon mot de passe", f"Compte : {moi['id']}")
-with espaces.base_ouverte():
-    espaces.choisir_mot_de_passe(moi, False)
+with acces.base_ouverte():
+    acces.choisir_mot_de_passe(moi, False)

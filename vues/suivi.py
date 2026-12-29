@@ -7,6 +7,7 @@ from PIL import Image
 
 import evolution as suivis
 import mesures as marges
+import services
 from commun import FORMATS, Exemple, avant_apres, coins_du_fichier, legende, lire_image, png, pourcent, rapport, surface_pixel, titre
 
 importlib.reload(marges)  # l'hébergeur garde l'ancien fichier en mémoire après une mise à jour
@@ -21,8 +22,16 @@ titre("Suivi dans le temps", "Ajoutez plusieurs images du même lieu, prises à 
       + ", ".join(f"{t.lower()} {b} points" for t, b in BRUIT.items()) + ". Estimé sur 2 à 9 images par thème : c'est un ordre de grandeur.\n"
       "- Les images doivent avoir exactement le même cadrage.\n"
       "- Rien n'est gardé sur cette page. Téléchargez le fichier de suivi pour continuer plus tard.")
-theme = st.segmented_control("Que voulez-vous suivre ?", list(THEMES), default="Mer et eau" if "suivi_theme" not in S else None, key="suivi_theme",
-                             format_func=lambda t: "Mer, Saint-Louis" if t == "Mer et eau" else t) or "Mer et eau"
+permis = services.themes(S.agent["role"]) if S.get("agent") else None
+permis = list(THEMES) if permis is None else [t for t in THEMES if t in permis]
+depart = "Mer et eau" if "Mer et eau" in permis else permis[0] if permis else None
+if not permis:
+    st.info("Votre service n'a pas de thème de suivi.")
+    st.stop()
+if S.get("suivi_theme") not in permis:
+    S.pop("suivi_theme", None)
+theme = st.segmented_control("Que voulez-vous suivre ?", permis, default=depart if "suivi_theme" not in S else None, key="suivi_theme",
+                             format_func=lambda t: "Mer, Saint-Louis" if t == "Mer et eau" else t) or depart
 nom_mesure, _, limite = THEMES[theme]
 fichiers = st.file_uploader(f"Images du même lieu (2 à {MAXI})", FORMATS, accept_multiple_files=True, key="suivi_f",
                             help="Astuce : mettez la date dans le nom du fichier, par exemple yeumbeul_2024-08-15.jpg.")
@@ -38,6 +47,9 @@ if S.get("suivi_exemple"):
         st.rerun()
     fichiers = [Exemple(f"saint_louis_{a}.jpg") for a in (1985, 2004, 2015)]
 elif not fichiers and not ancien:
+    if "Mer et eau" not in permis:
+        st.stop()
+
     def exemple():
         S.suivi_exemple, S.suivi_theme = True, "Mer et eau"
 

@@ -1,14 +1,14 @@
 import streamlit as st
 
 import donnees as base
-import espaces
+import acces
 from commun import titre
 
 titre("Suivre mon signalement", "Entrez le code reçu après votre signalement. Il ne révèle pas qui vous êtes.")
 with st.form("suivi"):
     code = st.text_input("Code de suivi", max_chars=12)
     if st.form_submit_button("Voir où en est mon signalement", type="primary") and code.strip():
-        with espaces.base_ouverte():
+        with acces.base_ouverte():
             r = base.suivre(code)
         if not r:
             st.error("Code inconnu. Vérifiez les lettres et les chiffres.")

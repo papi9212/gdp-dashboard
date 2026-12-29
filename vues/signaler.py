@@ -33,7 +33,7 @@ def placer(pos, lieu):
     S.sig_pos, S.sig_lieu, S.sig_precision = pos, lieu, 0
 
 
-titre("Signaler un site", "Envoyez une photo et l'emplacement d'un site d'orpaillage, d'une coupe de bois ou d'une inondation. Aucun nom ni numéro n'est demandé.")
+titre("Signaler un site", "Envoyez une photo et l'emplacement d'un site d'orpaillage, d'une coupe de bois, d'une inondation ou de l'avancée de la mer. Aucun nom ni numéro n'est demandé.")
 qui = base.destinataire()
 if qui and base.permanente():
     st.info(f"Les signalements sont reçus par : **{qui}**. En cas de danger immédiat, appelez d'abord les secours.", icon=":material/mark_email_read:")
@@ -45,7 +45,7 @@ if S.get("sig_code"):
     with st.container(border=True, key="bloc_code"):
         st.subheader("Signalement enregistré", anchor=False)
         st.write("Notez ce code. C'est le seul moyen de suivre le signalement, et il ne révèle pas qui vous êtes.")
-        st.write("Le ministère le reçoit maintenant dans son espace. Pour l'orpaillage, les brigades le voient aussi tout de suite.")
+        st.write("Le ministère le reçoit maintenant dans son espace. Le service concerné le voit aussi tout de suite : agents de sécurité, Eaux et Forêts, cadastre ou service inondation.")
         st.code(S.sig_code, language=None)
         st.page_link(S.pages["mon_signalement"], label="Suivre ce signalement", icon=":material/search:")
         if st.button("Faire un autre signalement"):

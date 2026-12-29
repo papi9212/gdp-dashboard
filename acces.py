@@ -1,20 +1,23 @@
-"""Quatre espaces séparés : citoyen, agents de sécurité, ministère et recherche. Chacun a son propre menu."""
+"""Espaces séparés : citoyen, un par service de terrain, ministère et recherche. Chacun a son propre menu."""
 import time
 from contextlib import contextmanager
 
 import streamlit as st
 
 import donnees as base
+import services
 from commun import titre
 
 S = st.session_state
 # espace : (nom, couleur, icône)
 ESPACES = {"citoyen": ("Espace citoyen", "#00703C", ":material/groups:"), "brigade": ("Agents de sécurité", "#1F4E79", ":material/shield_person:"),
+           "eaux_forets": ("Eaux et Forêts", "#2F6B1E", ":material/forest:"), "cadastre": ("Cadastre", "#9A3412", ":material/holiday_village:"),
+           "inondation": ("Service inondation", "#0369A1", ":material/flood:"),
            "ministere": ("Ministère", "#8A5A00", ":material/account_balance:"), "admin": ("Administration", "#5B3A8C", ":material/admin_panel_settings:"),
            "connexion": ("Accès réservé", "#4A5568", ":material/lock:"), "recherche": ("Outils de la thèse", "#0E6B62", ":material/science:")}
 _ANALYSE = ["suivi", "maisons", "mer", "inondations", "orpaillage_vue", "bois"]
 MENUS = {"citoyen": {"": ["signaler", "mon_signalement", "transparence"]},
-         "brigade": {"Mon travail": ["agent", "lieux"], "Analyser une image": ["suivi", "orpaillage_vue"], "Mon compte": ["mot_de_passe"]},
+         **{k: {"Mon travail": ["agent", "lieux"] if s[3] else ["agent"], "Analyser une image": s[2], "Mon compte": ["mot_de_passe"]} for k, s in services.SERVICES.items()},
          "ministere": {"Mon travail": ["agent", "lieux"], "Analyser une image": _ANALYSE, "Comprendre": ["fiabilite"], "Mon compte": ["mot_de_passe"]},
          "admin": {"Accès": ["comptes", "activite"], "Dossiers": ["agent", "lieux"]},
          "connexion": {},
@@ -42,7 +45,7 @@ def menu(page):
         with st.container(key="tete_menu"):
             st.markdown(f"**{icone} {nom}**")
         if S.get("agent"):
-            st.caption(S.agent["nom"] + (f", brigade de {S.agent['brigade']}" if S.agent["brigade"] else ""))
+            st.caption(S.agent["nom"] + (f", brigade de {S.agent['brigade']}" if S.agent["role"] == "brigade" else ""))
         for section, pages in MENUS[e].items():
             if section:
                 st.caption(section)
@@ -82,10 +85,10 @@ def base_ouverte():
 
 
 def _connexion():
-    t, d = {"brigade": ("Agents de sécurité", "Accès réservé aux brigades d'intervention. Vous verrez tous les sites d'orpaillage et les autres dossiers confiés à votre brigade."),
-            "ministere": ("Ministère", "Accès réservé aux agents du ministère. Vous suivez tous les sites et les confiez aux brigades."),
+    t, d = {"terrain": ("Agents de terrain", "Agents de sécurité, Eaux et Forêts, cadastre, service inondation : votre compte ouvre directement votre espace, avec vos sujets seulement."),
+            "ministere": ("Ministère", "Accès réservé aux agents du ministère. Vous suivez tous les sites et les confiez aux services."),
             "admin": ("Administration", "Identifiant : **admin**. Le mot de passe est celui enregistré dans les Secrets de l'application.")}.get(
-        S.get("porte"), ("Espace agent", "Réservé aux agents du ministère et aux brigades d'intervention. Chaque agent a son propre compte."))
+        S.get("porte"), ("Espace agent", "Réservé aux agents du ministère et des services de terrain. Chaque agent a son propre compte."))
     titre(t, d)
     if not base.secret("MOT_DE_PASSE_AGENT"):
         st.warning("L'espace agent est fermé : aucun mot de passe n'est encore configuré dans les secrets de l'application.", icon=":material/lock:")
