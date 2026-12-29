@@ -150,9 +150,14 @@ LIEUX = sa.Table("lieux_suivis", _meta, sa.Column("lieu", sa.String(80), primary
 
 
 @st.cache_resource(show_spinner=False)
-def _preparer():
+def _creer_tables(adresse):
+    """Une fois par base : si l'adresse change dans les secrets, les tables sont créées dans la nouvelle base."""
     _meta.create_all(base.moteur())
     return True
+
+
+def _preparer():
+    _creer_tables(base.secret("DATABASE_URL"))
 
 
 def agent_connecte():
