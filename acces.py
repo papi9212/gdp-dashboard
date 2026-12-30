@@ -6,7 +6,7 @@ import streamlit as st
 
 import donnees as base
 import services
-from commun import titre
+from decor import titre
 
 S = st.session_state
 # espace : (nom, couleur, icône)

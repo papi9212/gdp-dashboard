@@ -5,7 +5,7 @@ import dossiers
 import acces
 import satellite
 import services
-from commun import titre
+from decor import titre
 
 importlib.reload(alertes)
 importlib.reload(satellite)

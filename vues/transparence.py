@@ -1,7 +1,7 @@
 import streamlit as st
 
 import donnees as base
-from commun import titre
+from decor import titre
 from territoire import SECOURS
 
 titre("Bilan et vos droits", "Ce que deviennent les signalements, ce qui est enregistré, et qui appeler pour une vraie alerte.")

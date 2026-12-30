@@ -1,6 +1,7 @@
 """Application unique de la thèse. L'accueil oriente vers un espace : citoyen, agents de sécurité, ministère ou recherche."""
 import importlib
 import sys
+import threading
 from pathlib import Path
 
 import streamlit as st
@@ -16,15 +17,22 @@ def _a_jour():
     ici, lus = Path(__file__).resolve().parent, _fichiers_lus()
     dates = {p.stem: p.stat().st_mtime for p in ici.glob("*.py") if p.stem != "application"}
     if lus != dates:
-        for _ in range(2):  # deux passages : les fichiers qui en utilisent d'autres sont relus après eux
+        for passage in range(2):  # deux passages : les fichiers qui en utilisent d'autres sont relus après eux
             for n in reversed([n for n in sys.modules if n in dates]):
-                importlib.reload(sys.modules[n])
+                try:
+                    importlib.reload(sys.modules[n])
+                except ImportError:  # dépend d'un fichier pas encore relu : réussi au second passage
+                    if passage:
+                        raise
         lus.clear()
         lus.update(dates)
 
 
 _a_jour()
 import decor  # noqa: E402
+import photos  # noqa: E402
+
+photos.precharger()
 
 st.set_page_config(page_title="Drones et IA pour le territoire", page_icon="🛰️", layout="wide")
 
@@ -55,3 +63,12 @@ decor.fond()
 page = st.navigation(list(P.values()), position="hidden")
 acces.menu(next(n for n, p in P.items() if p == page))
 page.run()
+
+
+@st.cache_resource(show_spinner=False)
+def _prechauffer():
+    """Une fois la première page affichée, charge en arrière-plan les bibliothèques des autres pages."""
+    threading.Thread(target=lambda: [importlib.import_module(n) for n in ("commun", "detection", "dossiers", "video")], daemon=True).start()
+
+
+_prechauffer()

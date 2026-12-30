@@ -11,6 +11,7 @@ import streamlit as st
 from fpdf import FPDF
 from PIL import Image
 
+from decor import titre  # noqa: F401  (défini là-bas pour que l'accueil n'attende pas les modèles)
 from outils import (charger_modele, coins_du_fichier, colorer, geotiff, legende, lire_image, png, saisir_coins, segmenter,
                     surface_pixel)
 
@@ -25,14 +26,6 @@ class Exemple(io.BytesIO):
     def __init__(self, nom):
         super().__init__((EXEMPLES / nom).read_bytes())
         self.name = self.file_id = nom
-
-
-def titre(texte, resume, details=None):
-    st.title(texte)
-    st.markdown(resume)
-    if details:
-        with st.expander("Fiabilité et limites du modèle", icon=":material/info:"):
-            st.markdown(details)
 
 
 APERCUS = {"bati1": ("vignette_maisons.jpg", "Le bâti repéré apparaît en rouge."), "mer": ("vignette_mer.jpg", "L'eau apparaît en bleu, à chaque date."),

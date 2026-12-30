@@ -2,7 +2,7 @@ import streamlit as st
 
 import donnees as base
 import acces
-from commun import titre
+from decor import titre
 
 titre("Suivre mon signalement", "Entrez le code reçu après votre signalement. Il ne révèle pas qui vous êtes.")
 with st.form("suivi"):
