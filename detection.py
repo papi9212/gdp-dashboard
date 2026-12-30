@@ -24,20 +24,36 @@ def chercher_lieu(nom):
     return None
 
 
+@st.cache_resource(max_entries=1)
+def _modeles():
+    """Le tri (apprend aussi sur des images sans orpaillage) et le modèle d'origine, gardés ensemble en mémoire."""
+    return tuple(charger_modele.__wrapped__(n) for n in ("orpaillage_tri.onnx", "orpaillage.onnx"))
+
+
+def _boites(session, x, seuil):
+    e = session.get_inputs()[0]
+    p = session.run(None, {e.name: x.astype("float16" if "16" in e.type else "float32")})[0][0].T.astype("float32")
+    p = p[p[:, 4:].max(1) >= seuil]
+    b = np.stack([p[:, 0] - p[:, 2] / 2, p[:, 1] - p[:, 3] / 2, p[:, 0] + p[:, 2] / 2, p[:, 1] + p[:, 3] / 2], 1)
+    return b, p[:, 4:].max(1), p[:, 4:].argmax(1)
+
+
 def detecter(image, seuil, iou_max=0.45):
-    """Prédiction YOLO : mise à l'échelle avec bandes grises, puis suppression des doublons."""
+    """Deux modèles YOLO : le premier décide si l'image ressemble à un site, le second aide à placer les cadres."""
     h, w = image.shape[:2]
     r = TAILLE / max(h, w)
-    nw, nh = round(w * r), round(h * r)
+    nw, nh = max(1, round(w * r)), max(1, round(h * r))
     fond = np.full((TAILLE, TAILLE, 3), 114, "uint8")
     dx, dy = (TAILLE - nw) // 2, (TAILLE - nh) // 2
     fond[dy:dy + nh, dx:dx + nw] = np.array(Image.fromarray(image).resize((nw, nh)))
-    x = fond.transpose(2, 0, 1)[None].astype("float32") / 255
-    p = charger_modele("orpaillage.onnx").run(None, {"x": x})[0][0].T
-    scores, cls = p[:, 4:].max(1), p[:, 4:].argmax(1)
-    ok = scores >= seuil
-    p, scores, cls = p[ok], scores[ok], cls[ok]
-    b = np.stack([p[:, 0] - p[:, 2] / 2, p[:, 1] - p[:, 3] / 2, p[:, 0] + p[:, 2] / 2, p[:, 1] + p[:, 3] / 2], 1)
+    x = fond.transpose(2, 0, 1)[None] / np.float32(255)
+    tri, origine = _modeles()
+    b, scores, cls = _boites(tri, x, 0.6 * seuil)
+    if not len(b):  # rien qui ressemble à un site : le second modèle n'est pas consulté
+        return []
+    ok = scores >= min(seuil + 0.10, 0.95)
+    lots = [(b[ok], scores[ok], cls[ok]), _boites(origine, x, seuil)]
+    b, scores, cls = (np.concatenate(v) for v in zip(*lots))
     garde, ordre = [], scores.argsort()[::-1]
     while len(ordre):
         i, reste = ordre[0], ordre[1:]
@@ -53,8 +69,6 @@ def detecter(image, seuil, iou_max=0.45):
         q = np.clip(q, 0, [w, h, w, h]).round().astype(int).tolist()
         res.append((CLASSES[cls[i]], float(scores[i]), q))
     return res
-
-
 
 
 def gps_photo(fichier):

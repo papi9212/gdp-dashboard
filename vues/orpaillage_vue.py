@@ -13,7 +13,7 @@ from detection import CLASSES, chercher_lieu, detecter, gps_photo
 from ma_position import bouton_position
 from outils import fichier_csv, position
 
-LIMITES = ("En validation, le modèle trouve environ 4 indices sur 10 : une image sans détection ne prouve pas l'absence d'orpaillage. "
+LIMITES = ("En test, l'outil trouve environ 1 indice sur 3, et signale encore 35 photos d'engins ordinaires sur 100 : une image sans détection ne prouve pas l'absence d'orpaillage. "
            "Le score n'est pas une probabilité : un simple dessin a obtenu 94 sur 100. Une personne doit confirmer chaque indice avant tout signalement.")
 
 def placer(position, lieu):
@@ -25,7 +25,7 @@ st.session_state.setdefault("lieu", "")
 
 importlib.reload(satellite)  # l'hébergeur garde l'ancien fichier en mémoire après une mise à jour
 titre("Orpaillage", "Ajoutez une photo ou une vue aérienne. L'outil encadre les indices possibles et prépare une fiche avec la position.",
-      f"- Modèle YOLOv9 (GELAN-C).\n- {LIMITES}\n- Cette page n'enregistre et ne transmet rien : vous téléchargez vous-même le résultat.\n"
+      f"- Deux modèles YOLOv9 : le premier trie les images, le second aide à placer les cadres.\n- {LIMITES}\n- Cette page n'enregistre et ne transmet rien : vous téléchargez vous-même le résultat.\n"
       "- Protégez les personnes : ne montrez pas de visage et ne notez pas votre nom dans la fiche si vous signalez un site.")
 st.subheader("1. L'image", anchor=False)
 fichier = st.file_uploader("Photo, image de drone ou de satellite", ["jpg", "jpeg", "png", "tif", "tiff"])
