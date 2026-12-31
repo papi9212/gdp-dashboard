@@ -328,7 +328,6 @@ def _dossier(x, moi, pilote, tous):
                 st.caption(x["lieu"])
             st.link_button("Itinéraire vers le site", f"https://www.google.com/maps/dir/?api=1&destination={x['lat']},{x['lon']}", icon=":material/directions:")
             if st.button("Préparer un vol de drone ici", icon=":material/flight_takeoff:", key="vol" + code):
-                extensions.basculer("plan_vol", True)
                 but = "Forêt" if x["nature"] in services.FORET else "Inondation" if x["nature"] == "Inondation" else "Côte et avancée de la mer" if x["nature"] == "Avancée de la mer" else "Orpaillage"
                 S.pv_dossier = (x["lat"], x["lon"], f"Dossier {code}", but)
                 st.switch_page(S.pages["plan_vol"])

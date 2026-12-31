@@ -20,14 +20,14 @@ _ANALYSE = ["suivi", "maisons", "mer", "inondations", "orpaillage_vue", "bois"]
 MENUS = {"citoyen": {"": ["signaler", "mon_signalement", "transparence"]},
          **{k: {"Mon travail": ["agent", "lieux"] if s[3] else ["agent"], "Analyser une image": s[2], "Mon compte": ["mot_de_passe"]} for k, s in services.SERVICES.items()},
          "ministere": {"Mon travail": ["agent", "lieux"], "Analyser une image": _ANALYSE, "Comprendre": ["fiabilite"], "Mon compte": ["mot_de_passe"]},
-         "admin": {"Accès": ["comptes", "activite"], "Dossiers": ["agent", "lieux"]},
+         "admin": {"Accès": ["comptes", "demandes", "activite"], "Dossiers": ["agent", "lieux"]},
          "connexion": {},
          "recherche": {"": ["recherche"], "Analyser une image": _ANALYSE, "Comprendre": ["fiabilite", "sol"]}}
 BARRE = {"citoyen": ["signaler", "mon_signalement", "transparence"], "ministere": ["agent", "lieux", "suivi", "mot_de_passe"], "admin": ["comptes", "agent", "lieux", "activite"],
          "recherche": ["recherche", "maisons", "mer", "suivi"], **{k: ["agent", s[2][-1] if k != "cadastre" else "maisons", "mot_de_passe"] for k, s in services.SERVICES.items()}}
 COURTS = {"signaler": "Signaler", "mon_signalement": "Suivre", "transparence": "Droits", "agent": "Sites", "lieux": "Lieux", "suivi": "Suivi", "mot_de_passe": "Compte", "comptes": "Comptes",
           "activite": "Activité", "recherche": "Outils", "maisons": "Maisons", "mer": "Mer", "orpaillage_vue": "Orpaillage", "bois": "Forêt"}
-PAGES_AGENT = ("agent", "lieux", "comptes", "activite", "mot_de_passe")
+PAGES_AGENT = ("agent", "lieux", "comptes", "activite", "mot_de_passe", "demandes")
 
 
 def espace(page):
@@ -35,6 +35,17 @@ def espace(page):
     if S.get("agent"):
         return S.agent["role"]
     return None if page == "accueil" else "connexion" if page in PAGES_AGENT else "citoyen" if page in MENUS["citoyen"][""] else "recherche"
+
+
+def _nom_menu(p):
+    """Nom de la page, avec le nombre de demandes à traiter pour l'administrateur."""
+    if p == "demandes":
+        try:
+            if n := extensions.en_attente():
+                return f"Demandes d'extension ({n})"
+        except base.sa.exc.SQLAlchemyError:
+            pass
+    return None
 
 
 def menu(page):
@@ -55,7 +66,7 @@ def menu(page):
             if section:
                 st.caption(section)
             for p in pages:
-                st.page_link(S.pages[p])
+                st.page_link(S.pages[p], label=_nom_menu(p))
         if e not in ("citoyen", "connexion"):
             st.caption("En plus")
             for p in [*sorted(extensions.actives()), "extensions_vue"]:

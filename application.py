@@ -57,7 +57,8 @@ P = {n: st.Page(f"vues/{n}.py", title=t, icon=i, default=n == "accueil") for n, 
     ("fiabilite", "Fiabilité des outils", ":material/query_stats:"),
     ("sol", "Occupation du sol (essai)", ":material/science:"),
     ("extensions_vue", "Extensions", ":material/extension:"),
-    ("plan_vol", "Plan de vol", ":material/flight_takeoff:"))}
+    ("plan_vol", "Plan de vol", ":material/flight_takeoff:"),
+    ("demandes", "Demandes d'extension", ":material/approval:"))}
 st.session_state.pages = P
 
 import acces  # noqa: E402  (après set_page_config)

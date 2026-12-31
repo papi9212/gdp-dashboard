@@ -26,10 +26,8 @@ titre("Plan de vol automatique", "Dessinez la zone à photographier. L'applicati
       "- Hauteur calculée à partir du détail voulu, entre 50 et 100 m.\n- La direction des lignes est celle qui demande le moins de temps.\n- 60 % de l'autonomie annoncée est utilisée ; le reste couvre la montée, le retour et la réserve.\n"
       "- Durées estimées sans vent.\n- Règles : règlement RAS 06, annexe 5, de l'ANACIM. Aérodromes : OurAirports. Une piste récente ou militaire peut manquer.", "Comment le plan est calculé, et ses limites")
 if "plan_vol" not in extensions.actives():
-    st.info("Cette extension n'est pas encore activée.")
-    if st.button("Activer l'extension", type="primary", icon=":material/extension:"):
-        extensions.basculer("plan_vol", True)
-        st.rerun()
+    st.info("**Cette extension s'ouvre avec un code.** Demandez-le à l'administrateur, puis saisissez-le dans la page Extensions.", icon=":material/lock:")
+    st.page_link(S.pages["extensions_vue"], label="Demander l'accès ou saisir mon code", icon=":material/key:")
     st.stop()
 
 S.setdefault("pv_zone", None)
