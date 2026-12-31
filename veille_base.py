@@ -63,6 +63,11 @@ def ajouter_zone(moi, nom, lat, lon, metres):
         return c.execute(ZONES.insert().values(nom=nom.strip()[:80], equipe=equipe(moi), lat=lat, lon=lon, metres=int(metres), types=",".join(types(moi["role"])), cree=base._maintenant(), auteur=moi["id"])).inserted_primary_key[0]
 
 
+def renommer(i, nom):
+    with _db().begin() as c:
+        c.execute(ZONES.update().where(ZONES.c.id == i).values(nom=nom.strip()[:80]))
+
+
 def supprimer_zone(i):
     with _db().begin() as c:
         c.execute(ALERTES.delete().where(ALERTES.c.zone == i))

@@ -47,6 +47,16 @@ def _dedans(x, y, anneau):
     return r
 
 
+def vue_depart(agent):
+    """Carte au départ : la région de l'agent si on la connaît, sinon tout le Sénégal."""
+    a = _regions().get((agent or {}).get("brigade") or "")
+    if not a:
+        return {"lat": 14.4974, "lon": -14.4524, "zoom": 7}
+    pts = [p for b in a for p in b]
+    x, y = [p[0] for p in pts], [p[1] for p in pts]
+    return {"lat": (min(y) + max(y)) / 2, "lon": (min(x) + max(x)) / 2, "zoom": 9}
+
+
 @lru_cache(4096)
 def region(lat, lon):
     """Région administrative (limites simplifiées de Natural Earth), ou None hors du Sénégal."""

@@ -40,7 +40,7 @@ if etape == 1:
     st.caption("Les photos sont réduites avant l'envoi : environ 0,3 Mo chacune. Elles sont effacées après le calcul. Sur un téléphone Android, la position des photos est parfois supprimée : préférez l'ordinateur.")
     ecouter.bouton("Mettez la carte mémoire du drone dans l'ordinateur. Appuyez sur le bouton vert. Prenez toutes les photos d'un même vol. Gardez la page ouverte pendant l'envoi.")
     if p is not None:
-        S.or_photos = p
+        S.or_photos, S.or_auto = p, len(p) >= 5  # pas besoin d'un autre bouton
         st.rerun()
     if st.button("Essayer avec un exemple", icon=":material/play_arrow:", width="stretch"):
         S.or_photos, S.or_exemple = {f.name: f.read_bytes() for f in sorted(EXEMPLE.glob("*.JPG"))}, True
@@ -64,7 +64,8 @@ if etape == 2:
     a, b = st.columns([1, 2])
     a.button("Changer", icon=":material/arrow_back:", on_click=recommencer, width="stretch")
     zone = st.empty()
-    if b.button("Créer l'orthophoto", type="primary", icon=":material/auto_awesome_mosaic:", width="stretch"):
+    auto = S.pop("or_auto", False)  # photos déposées : le calcul part tout seul
+    if b.button("Assemblage en cours…" if auto else "Créer l'orthophoto", type="primary", icon=":material/auto_awesome_mosaic:", width="stretch", disabled=auto, key="or_creer") or auto:
         barre = zone.progress(0., "Démarrage…")
         try:
             S.or_resultat = calcul.lancer(S.or_photos, lambda x, t: barre.progress(min(x, 1.), t))
@@ -75,6 +76,8 @@ if etape == 2:
         else:
             S.pop("or_photos")
             st.rerun()
+        if auto:
+            st.button("Essayer encore", icon=":material/refresh:", on_click=lambda: S.update(or_auto=True), width="stretch")
     st.caption(f"Environ {max(1, round(n / 35))} à {max(2, round(n / 15))} minutes. Gardez la page ouverte.")
     st.stop()
 
@@ -94,7 +97,7 @@ if soucis:
     st.warning("### 🟠 Image créée, à vérifier\n" + "\n".join("- " + t for t in soucis))
 else:
     st.success("### 🟢 L'orthophoto est prête\nLes photos se raccordent bien.")
-st.html(f'<div class="trois"><div>🖼️<b>{r["utilisees"]}/{r["recues"]}</b>photos</div><div>📐<b>{nombre(r["hectares"])}</b>hectares</div><div>🔍<b>{r["pas"] * 100:.0f} cm</b>par pixel</div></div>')
+st.html(f'<div class="trois"><div>🖼️<b>{r["utilisees"]}/{r["recues"]}</b>photos</div><div>📐<b>{nombre(r["hectares"])}</b>hectare{"s" if r["hectares"] >= 2 else ""}</div><div>🔍<b>{r["pas"] * 100:.0f} cm</b>par pixel</div></div>')
 
 
 @st.cache_data(max_entries=3, show_spinner="Préparation des fichiers…")

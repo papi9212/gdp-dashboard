@@ -15,7 +15,7 @@ import satellite
 import vol
 from commun import rapport, titre
 from detection import chercher_lieu
-from territoire import region
+from territoire import region, vue_depart
 
 S = st.session_state
 COULEURS = ("#FFEB3B", "#4FC3F7", "#FF8A65", "#AED581", "#CE93D8", "#FFFFFF")
@@ -35,7 +35,7 @@ if "plan_vol" not in extensions.actives():
 
 S.setdefault("pv_etape", 1)
 S.setdefault("pv_zone", None)
-S.setdefault("pv_vue", {"lat": 14.4974, "lon": -14.4524, "zoom": 7})
+S.setdefault("pv_vue", vue_depart(S.get("agent")))
 S.setdefault("pv_depart", None)
 S.setdefault("pv_tour", 0)  # change la clé de la carte pour la recentrer
 if s := S.pop("pv_dossier", None):  # arrivée depuis un dossier
@@ -151,7 +151,7 @@ ha = vol.surface(S.pv_zone)
 liste = [*vol.DRONES, "Autre drone"]
 S.setdefault("pv_drone", liste[0])
 S.setdefault("pv_reglages", {})
-nom_drone, but = S.pv_drone, S.get("pv_but") or "Maisons et parcelles"
+nom_drone, but = S.pv_drone, S.get("pv_but") or {"brigade": "Orpaillage", "eaux_forets": "Forêt", "inondation": "Inondation"}.get((S.get("agent") or {}).get("role"), "Maisons et parcelles")
 if S.pv_etape == 2:
     st.subheader("Que voulez-vous regarder ?", anchor=False)
     ICONES = {"Maisons et parcelles": "🏠 Maisons", "Orpaillage": "⛏️ Orpaillage", "Inondation": "💧 Inondation", "Côte et avancée de la mer": "🌊 Mer", "Forêt": "🌳 Forêt"}

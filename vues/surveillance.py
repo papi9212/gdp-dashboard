@@ -20,20 +20,26 @@ import veille
 import veille_base as vb
 from commun import avant_apres, jpeg, nombre, titre
 from detection import chercher_lieu
-from territoire import region
+from territoire import region, vue_depart
 
 S = st.session_state
-titre("Surveillance par satellite", "Le satellite repasse tous les quelques jours. L'application compare et vous montre ce qui a changé.")
+titre("Surveillance", "Le satellite regarde votre zone et vous montre ce qui a changé.")
+st.html("<style>.st-key-gros_alerte button{min-height:54px;font-size:1.05rem}</style>")
 if "surveillance" not in extensions.actives():
     st.info("**Cette extension s'ouvre avec un code.** Demandez-le à l'administrateur, puis saisissez-le dans la page Extensions.", icon=":material/lock:")
     st.page_link(S.pages["extensions_vue"], label="Demander l'accès ou saisir mon code", icon=":material/key:")
     st.stop()
 moi = S.get("agent")
-S.setdefault("vs_vue", {"lat": 14.4974, "lon": -14.4524, "zoom": 7})
+S.setdefault("vs_vue", vue_depart(moi))
 S.setdefault("vs_tour", 0)
 ERREURS = (requests.RequestException, RasterioError, KeyError, ValueError)
-LIMITES = ("Un pixel mesure 10 mètres : l'outil ne voit pas un petit puits ni la coupe de quelques arbres. Il voit un changement, pas sa cause : un chantier autorisé donne aussi une alerte. **Au milieu des champs, il se trompe souvent** : à l'essai près de Kaffrine, les alertes regardées étaient presque toutes des cultures. "
-           "Pendant l'hivernage, les nuages peuvent cacher la zone plusieurs semaines. Chaque alerte doit être vérifiée.")
+
+
+def limites():
+    st.caption("**Une alerte n'est pas une preuve : allez vérifier.** Au milieu des champs, l'outil se trompe souvent.")
+    with st.expander("Ce que le satellite ne voit pas", icon=":material/info:"):
+        st.markdown("- **Les petites choses :** un pixel mesure 10 mètres. Un petit puits ou quelques arbres coupés restent invisibles.\n- **La cause :** un chantier autorisé donne aussi une alerte.\n"
+                    "- **Les champs :** à l'essai près de Kaffrine, les alertes étaient presque toutes des cultures.\n- **Sous les nuages :** pendant l'hivernage, la zone peut rester cachée plusieurs semaines.\n\nImages : Copernicus Sentinel-2, via Earth Search.")
 
 
 @st.cache_data(ttl=6 * 3600, max_entries=20, show_spinner=False)
@@ -61,7 +67,7 @@ def choisir_zone(bouton):
             except requests.RequestException:
                 t = None
             if t:
-                S.vs_vue, S.vs_tour, S.vs_nom = {**S.vs_vue, "lat": t[0], "lon": t[1], "zoom": 13}, S.vs_tour + 1, lieu.strip()
+                S.vs_vue, S.vs_tour, S.vs_nom = {**S.vs_vue, "lat": t[0], "lon": t[1], "zoom": 13}, S.vs_tour + 1, (lieu.strip(), t[0], t[1])
             else:
                 st.warning("Lieu introuvable. Glissez la carte jusqu'à l'endroit.")
     r = choix_zone.choisir(S.vs_vue, S.vs_tour, f"vs_zone{S.get('vs_visite', 0)}", {"mini": 1, "maxi": 7}, bouton)
@@ -73,6 +79,18 @@ def choisir_zone(bouton):
             return float(round(c[0], 5)), float(round(c[1], 5)), int(round(cote, -2))
         st.error("Choisissez une zone de 1 à 7 km de large.")
     return None
+
+
+def nom_zone(c, mes):
+    """Nom donné tout seul : le village cherché s'il est proche, sinon la région, avec un numéro."""
+    v = S.get("vs_nom")
+    n = v[0] if v and abs(v[1] - c[0]) < .1 and abs(v[2] - c[1]) < .1 else region(c[0], c[1]) or "Zone"
+    n, pris, k = n[:1].upper() + n[1:70], {z["nom"] for z in mes}, 2
+    if n not in pris:
+        return n
+    while f"{n} {k}" in pris:
+        k += 1
+    return f"{n} {k}"
 
 
 def ouvrir(octets):
@@ -128,7 +146,7 @@ if not moi:
                     voler(a)
         if not r["alertes"]:
             st.success("Aucun grand changement depuis un an.")
-    st.caption(LIMITES + " Source : Copernicus Sentinel-2.")
+    limites()
     st.stop()
 
 # ---------- Agents : zones gardées ----------
@@ -139,25 +157,14 @@ with acces.base_ouverte():
         st.subheader("Quelle zone surveiller ?", anchor=False)
         if mes:
             st.button("Retour", icon=":material/arrow_back:", on_click=lambda: S.pop("vs_ajout"))
-        c = S.get("vs_choisie")
-        if not c:
-            if c := choisir_zone("✓ Surveiller cette zone"):
-                S.vs_choisie = c
+        if c := choisir_zone("✓ Surveiller cette zone"):
+            if (i := vb.ajouter_zone(moi, nom_zone(c, mes), *c)) is None:
+                st.error(f"Votre équipe a déjà {vb.MAX_ZONES} zones. Supprimez-en une d'abord.")
+            else:
+                S.update(vs_ouverte=i, vs_rang=0, vs_visite=S.get("vs_visite", 0) + 1)
+                S.pop("vs_ajout", None)
                 st.rerun()
-        else:
-            st.success(f"Zone de {nombre(c[2] / 1000)} km de large" + (f", région de {r}" if (r := region(c[0], c[1])) else "") + ".", icon=":material/check:")
-            with st.form("vs_nommer"):
-                nom = st.text_input("Donnez-lui un nom", value=S.get("vs_nom", ""), max_chars=80, placeholder="Nord de Kharakhéna")
-                if st.form_submit_button("Commencer la surveillance", type="primary", icon=":material/satellite_alt:") and nom.strip():
-                    if (i := vb.ajouter_zone(moi, nom, *c)) is None:
-                        st.error(f"Votre équipe a déjà {vb.MAX_ZONES} zones. Supprimez-en une d'abord.")
-                    else:
-                        S.update(vs_ouverte=i, vs_visite=S.get("vs_visite", 0) + 1)
-                        for k in ("vs_choisie", "vs_ajout", "vs_nom"):
-                            S.pop(k, None)
-                        st.rerun()
-            st.button("Choisir un autre endroit", on_click=lambda: S.update(vs_choisie=None, vs_visite=S.get("vs_visite", 0) + 1))
-        st.caption(LIMITES)
+        limites()
         st.stop()
 
     dues = [z for z in mes if z["due"]]
@@ -179,56 +186,82 @@ with acces.base_ouverte():
         st.warning(f"### 🟠 {total} alerte{'s' if total > 1 else ''} à regarder")
     else:
         st.success("### 🟢 Rien de nouveau")
-    st.write("**Vos zones**" if not a_nous else "**Toutes les zones**")
-    for z in mes:
+    if len(mes) > 1:
+        st.write("**Vos zones**" if not a_nous else "**Toutes les zones**")
+    for z in mes if len(mes) > 1 else []:
         if st.button(f"{'🟠' if z['nouvelles'] else '🟢'} {z['nom']}" + (f" ({z['nouvelles']})" if z["nouvelles"] else "") + (f" · {z['equipe']}" if a_nous else ""), key=f"vs_z{z['id']}", width="stretch",
                      type="primary" if z["id"] == S.vs_ouverte else "secondary"):
-            S.vs_ouverte = z["id"]
+            S.vs_ouverte, S.vs_rang = z["id"], 0
+            S.pop("vs_info", None)
             st.rerun()
-    if st.button("Ajouter une zone", icon=":material/add_location_alt:"):
-        S.vs_ajout = True
-        st.rerun()
-
     z = next(z for z in mes if z["id"] == S.vs_ouverte)
     liste = vb.alertes(z["id"])
     st.subheader(z["nom"], anchor=False)
-    st.caption((f"Dernière image claire : {z['image']:%d/%m/%Y}. " if z["image"] else "Aucune image claire pour l'instant. ") + (f"Vérifiée le {z['verifie']:%d/%m/%Y}, puis tous les {vb.JOURS} jours quand vous ouvrez cette page. " if z["verifie"] else "")
-               + "Recherche : " + ", ".join(veille.TYPES[t][0].lower() for t in z["types"].split(",")) + ".")
     neuves = [a for a in liste if a["statut"] == vb.NOUVELLE]
-    carte(z["lat"], z["lon"], z["metres"], list(enumerate(neuves, 1)), f"vs_carte{z['id']}_{len(neuves)}")
+    if d := S.get("vs_info"):  # le dossier vient d'être créé : on reste ici pour regarder l'alerte suivante
+        with st.container(border=True, key="bloc_cree"):
+            st.markdown("✅ **Dossier créé.** Votre équipe s'en occupe." if moi["brigade"] else "✅ **Dossier créé.**")
+            if st.button("Ouvrir le dossier", icon=":material/folder_open:", width="stretch"):
+                S.dossier = d
+                S.pop("vs_info")
+                st.switch_page(S.pages["agent"])
     if neuves:
-        ecouter.bouton(f"{len(neuves)} alertes dans la zone {z['nom']}. " + " ".join(f"Alerte {i} : {veille.TYPES[a['type']][0]}, {nombre(a['ha'])} hectares." for i, a in enumerate(neuves, 1)) + " Regardez les images avant et après. Si c'est vrai, créez un dossier.")
-    for i, a in enumerate(neuves, 1):
-        with st.container(border=True, key=f"bloc_vs{a['id']}"):
-            st.markdown(f"{i}. {phrase(a)}")
+        rang = S.get("vs_rang", 0) % len(neuves)
+        a = neuves[rang]
+        nature = vb.NATURE[a["type"]]
+        permis = moi["role"] not in services.SERVICES or nature in services.SERVICES[moi["role"]][1]
+        with st.container(border=True, key="gros_alerte"):
+            st.write(f"**Alerte {rang + 1} sur {len(neuves)}**")
+            st.markdown(phrase(a))
+            st.caption("Glissez le rond blanc : à gauche avant, à droite maintenant.")
             avant_apres(ouvrir(a["avant"]), ouvrir(a["apres"]), "Il y a un an", f"{a['image']:%d/%m/%Y}", f"vs_g{a['id']}")
-            nature = vb.NATURE[a["type"]]
-            permis = moi["role"] not in services.SERVICES or nature in services.SERVICES[moi["role"]][1]
-            with st.container(horizontal=True):
-                if permis and st.button("C'est vrai : créer un dossier", type="primary", icon=":material/create_new_folder:", key=f"vs_d{a['id']}"):
+            if permis:
+                st.write("**Le terrain a-t-il vraiment changé ?**")
+                if st.button("✅ Oui, créer un dossier", type="primary", width="stretch", key=f"vs_d{a['id']}"):
                     acces.exiger(*services.TERRAIN, "ministere", "admin")
                     code = base.ajouter(a["lat"], a["lon"], z["nom"], nature, f"Alerte satellite : {veille.TYPES[a['type']][0].lower()}, {nombre(a['ha'])} ha, image du {a['image']:%d/%m/%Y}. Changement à vérifier sur place.", [], a["apres"], None)
                     if code:
                         controle.garder_origine(code, {"satellite": True})
+                        if moi["brigade"]:
+                            base.confier(code, moi["brigade"], moi["id"])
                         vb.decider(a, vb.DOSSIER, moi, code)
-                        S.dossier = code
-                        st.switch_page(S.pages["agent"])
+                        S.vs_info = code
+                        st.rerun()
                     st.error("Trop de signalements aujourd'hui. Réessayez demain.")
-                if not permis and st.button("Vu", icon=":material/check:", key=f"vs_o{a['id']}"):
-                    vb.decider(a, vb.VUE, moi)
-                    st.rerun()
-                if st.button("Fausse alerte", icon=":material/block:", key=f"vs_f{a['id']}"):
-                    vb.decider(a, vb.FAUSSE, moi)
-                    st.rerun()
-                if st.button("Préparer un vol", icon=":material/flight_takeoff:", key=f"vs_v{a['id']}"):
-                    voler(a)
+            elif st.button("✅ J'ai vu", type="primary", width="stretch", key=f"vs_o{a['id']}"):
+                vb.decider(a, vb.VUE, moi)
+                st.rerun()
+            if st.button("❌ Non, fausse alerte", width="stretch", key=f"vs_f{a['id']}"):
+                vb.decider(a, vb.FAUSSE, moi)
+                S.pop("vs_info", None)
+                st.rerun()
+            if st.button("🚁 Je ne sais pas : envoyer un drone", width="stretch", key=f"vs_v{a['id']}"):
+                voler(a)
+            if len(neuves) > 1 and st.button("Voir la suivante", icon=":material/arrow_forward:", width="stretch", key="vs_suite"):
+                S.vs_rang = rang + 1
+                S.pop("vs_info", None)
+                st.rerun()
+        ecouter.bouton(f"Alerte {rang + 1} sur {len(neuves)}. {veille.TYPES[a['type']][0]}, {nombre(a['ha'])} hectares. {veille.TYPES[a['type']][4]} Glissez le rond blanc sur l'image pour voir avant et maintenant. "
+                       "Si le terrain a vraiment changé, appuyez sur oui. Si c'est un champ ou un nuage, appuyez sur non. Si vous ne savez pas, envoyez un drone.")
     if not neuves:
         st.write("Aucune alerte à regarder dans cette zone.")
+    carte(z["lat"], z["lon"], z["metres"], list(enumerate(neuves, 1)), f"vs_carte{z['id']}_{len(neuves)}")
+    st.caption((f"Dernière image claire : {z['image']:%d/%m/%Y}. " if z["image"] else "Aucune image claire pour l'instant. ") + (f"Vérifiée le {z['verifie']:%d/%m/%Y}, puis tous les {vb.JOURS} jours quand vous ouvrez cette page." if z["verifie"] else ""))
+    if st.button("Ajouter une zone", icon=":material/add_location_alt:", width="stretch"):
+        S.vs_ajout = True
+        S.pop("vs_info", None)
+        S.vs_vue, S.vs_tour = {**S.vs_vue, "zoom": 10}, S.vs_tour + 1  # vue large, pour ne pas reprendre la même zone
+        st.rerun()
     vues = [a for a in liste if a["statut"] != vb.NOUVELLE]
     if vues:
         with st.expander(f"Alertes déjà regardées ({len(vues)})"):
             st.dataframe([{"Changement": veille.TYPES[a["type"]][0], "Hectares": round(a["ha"], 1), "Image": a["image"].strftime("%d/%m/%Y"), "Décision": a["statut"], "Dossier": a["code"], "Position": f"{a['lat']:.5f}, {a['lon']:.5f}"} for a in vues], hide_index=True)
     with st.expander("Gérer cette zone", icon=":material/settings:"):
+        with st.form("vs_renommer", border=False):
+            nom = st.text_input("Nom de la zone", value=z["nom"], max_chars=80, key=f"vs_nom{z['id']}")
+            if st.form_submit_button("Changer le nom") and nom.strip():
+                vb.renommer(z["id"], nom)
+                st.rerun()
         with st.container(horizontal=True):
             if st.button("Vérifier maintenant", icon=":material/refresh:"):
                 with st.spinner("Vérification…"):
@@ -251,4 +284,4 @@ with acces.base_ouverte():
         with st.expander("Bilan des alertes satellite", icon=":material/fact_check:"):
             st.dataframe([{"Changement": veille.TYPES[t][0], **{s: sum(n for k, q, n in b if k == t and q == s) for s in (vb.NOUVELLE, vb.DOSSIER, vb.VUE, vb.FAUSSE)}} for t in veille.TYPES], hide_index=True)
             st.caption("La part de fausses alertes mesure la qualité de l'outil sur le terrain.")
-st.caption(LIMITES + " Source : Copernicus Sentinel-2, via Earth Search.")
+limites()

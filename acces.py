@@ -24,9 +24,9 @@ MENUS = {"citoyen": {"": ["signaler", "mon_signalement", "transparence"]},
          "connexion": {},
          "recherche": {"": ["recherche"], "Analyser une image": _ANALYSE, "Comprendre": ["fiabilite", "sol"]}}
 BARRE = {"citoyen": ["signaler", "mon_signalement", "transparence"], "ministere": ["agent", "lieux", "suivi", "mot_de_passe"], "admin": ["comptes", "agent", "lieux", "activite"],
-         "recherche": ["recherche", "maisons", "mer", "suivi"], **{k: ["agent", s[2][-1] if k != "cadastre" else "maisons", "mot_de_passe"] for k, s in services.SERVICES.items()}}
+         "recherche": ["recherche", "maisons", "mer", "suivi"], **{k: ["agent", s[2][-1] if k != "cadastre" else "maisons", "extensions_vue", "mot_de_passe"] for k, s in services.SERVICES.items()}}
 COURTS = {"signaler": "Signaler", "mon_signalement": "Suivre", "transparence": "Droits", "agent": "Sites", "lieux": "Lieux", "suivi": "Suivi", "mot_de_passe": "Compte", "comptes": "Comptes",
-          "activite": "Activité", "recherche": "Outils", "maisons": "Maisons", "mer": "Mer", "orpaillage_vue": "Orpaillage", "bois": "Forêt"}
+          "activite": "Activité", "recherche": "Outils", "maisons": "Maisons", "mer": "Mer", "orpaillage_vue": "Orpaillage", "bois": "Forêt", "extensions_vue": "Extensions"}
 PAGES_AGENT = ("agent", "lieux", "comptes", "activite", "mot_de_passe", "demandes")
 
 
