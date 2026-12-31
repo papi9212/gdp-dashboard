@@ -209,15 +209,27 @@ with st.container(border=True, key="bloc_regles"):
 un = lambda x: f"{x:.1f}".replace(".", ",")  # un chiffre après la virgule : ces valeurs sont recopiées dans l'application de pilotage
 reglages = [("Drone et but", f"{nom_drone.split(' et ')[0]}, {but.split(' et ')[0].lower()}"), ("Hauteur au-dessus du départ", f"{hauteur} m"), ("Détail au sol", f"{un(plan['cm'])} cm par pixel"),
             ("Recouvrement avant et latéral", f"{avant} % et {lateral} %"), ("Vitesse", f"{un(plan['vitesse'])} m/s"), ("Écart entre les photos, entre les lignes", f"{un(plan['pas'])} m, {un(plan['ecart'])} m"),
+            *([("Photo minutée", f"toutes les {vol.MINUTERIE} s")] if nom_drone in vol.DJI_FLY else []),
             ("Direction des lignes", f"{plan['angle']:.0f}°"), ("Surface et photos", f"{un(ha)} ha, {plan['photos']} photos"), ("Durée et batteries", f"{sum(plan['durees']):.0f} min, {n} batterie{'s' if n > 1 else ''}"),
             ("Départ (latitude, longitude)", f"{plan['depart'][0]:.5f}, {plan['depart'][1]:.5f}"), ("Relief autour du départ", texte_relief)]
 with st.expander("Tous les réglages"):
     st.table([{"Réglage": a, "Valeur": b} for a, b in reglages], hide_index=True)
 st.subheader("4. Emporter le plan", anchor=False)
+fly, codes = nom_drone in vol.DJI_FLY, None
+if fly:
+    st.info(f"**Ce drone se pilote avec DJI Fly.** Le ZIP contient un fichier KMZ par batterie. DJI Fly n'a pas de bouton d'import : le mode d'emploi explique comment remplacer un trajet déjà créé. "
+            f"Avant de lancer le trajet, démarrez la **photo minutée toutes les {vol.MINUTERIE} secondes** : le fichier ne déclenche pas les photos.", icon=":material/timer:")
+    with st.expander("Plus sûr : partir d'un trajet créé sur votre drone (facultatif)"):
+        st.write("Créez un trajet de 2 points dans DJI Fly, copiez son fichier .kmz ici. L'application reprend les codes de votre drone, et DJI Fly accepte plus facilement le plan.")
+        if k := st.file_uploader("Trajet DJI Fly (.kmz)", ["kmz"], max_upload_size=5):
+            if codes := vol.codes_dji(k.getvalue()):
+                st.success("Codes de votre drone repris.")
+            else:
+                st.error("Ce fichier ne vient pas de DJI Fly.")
 a, b = st.columns(2)
 with a:
     nom = S.get("pv_nom") or "Zone à photographier"
-    st.download_button("Fichiers pour le drone (ZIP)", vol.archive(plan, nom, [*reglages, ("Établi le", f"{date.today():%d/%m/%Y}")]), "plan_de_vol.zip", "application/zip",
+    st.download_button("Fichiers pour le drone (ZIP)", vol.archive(plan, nom, [*reglages, ("Établi le", f"{date.today():%d/%m/%Y}")], fly, codes), "plan_de_vol.zip", "application/zip",
                        type="primary", icon=":material/flight_takeoff:", on_click="ignore", width="stretch")
 with b:
     rapport("plan_de_vol.pdf", "Plan de vol", [(dessin(plan), "Rouge : la zone. Une couleur par batterie. Point blanc : le départ. Fond : Esri.")], reglages, RAPPEL, "pv_pdf",

@@ -15,7 +15,7 @@ sa = base.sa
 # page : (nom, icône, résumé, ce qu'elle fait)
 CATALOGUE = {"plan_vol": ("Plan de vol automatique", ":material/flight_takeoff:", "Prépare un vol de drone à partir d'une zone dessinée sur la carte.",
                           ("Choisit la hauteur, la direction des lignes et la vitesse.", "Compte les photos, la durée et les batteries.",
-                           "Vérifie les aérodromes, la hauteur permise et la distance au pilote.", "Donne les fichiers pour DJI Pilot 2, Litchi, Mission Planner et Google Earth."))}
+                           "Vérifie les aérodromes, la hauteur permise et la distance au pilote.", "Donne les fichiers pour DJI Fly, DJI Pilot 2, Litchi, Mission Planner et Google Earth."))}
 _meta = sa.MetaData()
 DEM = sa.Table("demandes_extension", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("extension", sa.String(40), nullable=False),
                sa.Column("agent", sa.String(40)), sa.Column("nom", sa.String(80), nullable=False), sa.Column("organisme", sa.String(80)), sa.Column("contact", sa.String(120)),

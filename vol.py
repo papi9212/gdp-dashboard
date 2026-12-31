@@ -2,6 +2,8 @@
 import csv
 import io
 import json
+import re
+import time
 import zipfile
 from math import asin, atan2, ceil, cos, degrees, floor, radians, sin, sqrt
 from xml.sax.saxutils import escape
@@ -11,7 +13,12 @@ import numpy as np
 # largeur et longueur au sol (m) pour 1 m de hauteur, pixels en largeur, secondes entre deux photos, autonomie annoncée (min)
 DRONES = {"Phantom 4 Pro": (13.2 / 8.8, 8.8 / 8.8, 5472, 2.5, 30),
           "Mavic 3 Enterprise": (17.3 / 12.29, 13 / 12.29, 5280, 0.7, 45),
-          "Matrice 300 et capteur P1 (35 mm)": (35.9 / 35, 24 / 35, 8192, 0.7, 45)}
+          "Matrice 300 et capteur P1 (35 mm)": (35.9 / 35, 24 / 35, 8192, 0.7, 45),
+          "Mini 4 Pro": (1.393, 1.045, 4032, 3, 34), "Mini 5 Pro": (1.44, 1.08, 4032, 3, 36), "Air 3 ou Air 3S": (1.391, 1.043, 4032, 3, 45),
+          "Mavic 3, Classic ou Pro": (17.3 / 12.29, 13 / 12.29, 5280, 3, 43)}
+# Pilotés par DJI Fly : la photo est minutée (3 s), la vitesse est donc réglée pour garder le recouvrement
+DJI_FLY = ("Mini 4 Pro", "Mini 5 Pro", "Air 3 ou Air 3S", "Mavic 3, Classic ou Pro")
+MINUTERIE = 3
 # détail voulu (cm par pixel), recouvrement avant et latéral (%), conseil
 BUTS = {"Maisons et parcelles": (2.0, 80, 70, "Volez en milieu de journée : les ombres courtes gênent moins le modèle."),
         "Orpaillage": (2.0, 80, 70, "Gardez vos distances : ne posez pas le drone près du site et ne volez pas seul."),
@@ -110,7 +117,7 @@ def calculer(zone, drone, hauteur, avant, cote, depart=None):
     larg, long, px, intervalle, autonomie = drone
     l_sol, L_sol = larg * hauteur, long * hauteur
     ecart, pas = l_sol * (1 - cote / 100), L_sol * (1 - avant / 100)
-    vitesse = min(10.0, floor(pas / intervalle / 1.15 * 10) / 10)
+    vitesse = min(10.0, floor(pas / intervalle / (1 if intervalle == MINUTERIE else 1.15) * 10) / 10)
     p, retour = _plan(zone)
 
     def cout(a):
@@ -171,6 +178,50 @@ def controles(plan, dans_pays):
 
 
 # ---------- Fichiers ----------
+def codes_dji(kmz):
+    """Codes du drone lus dans un trajet créé par DJI Fly : (drone, variante, version du format). None si ce n'est pas un trajet DJI."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(kmz)) as z:
+            i = next(i for i in z.infolist() if i.filename.endswith("waylines.wpml"))
+            if i.file_size > 5_000_000:
+                return None
+            t = z.read(i).decode("utf-8", "replace")
+    except (zipfile.BadZipFile, StopIteration, OSError, RuntimeError):
+        return None
+    lire = lambda m: (re.search(rf"<wpml:{m}>\s*(\d+)\s*</wpml:{m}>", t) or [None, None])[1]
+    ns = re.search(r'xmlns:wpml="(http://www\.(?:uav|dji)\.com/wpmz/\d+\.\d+\.\d+)"', t)
+    return (lire("droneEnumValue"), lire("droneSubEnumValue") or "0", ns[1]) if lire("droneEnumValue") and ns else None
+
+
+def dji_fly(vol, plan, codes=None):
+    """Trajet DJI Fly (KMZ), sur le modèle d'un fichier écrit par DJI Fly. Les photos sont lancées par la minuterie du pilote."""
+    drone, variante, ns = codes or ("68", "0", "http://www.uav.com/wpmz/1.0.2")
+    v, h, ms = plan["vitesse"], plan["hauteur"], int(time.time() * 1000)
+    config = ("<wpml:missionConfig><wpml:flyToWaylineMode>safely</wpml:flyToWaylineMode><wpml:finishAction>goHome</wpml:finishAction><wpml:exitOnRCLost>executeLostAction</wpml:exitOnRCLost>"
+              f"<wpml:executeRCLostAction>goBack</wpml:executeRCLostAction><wpml:globalTransitionalSpeed>{v}</wpml:globalTransitionalSpeed>"
+              f"<wpml:droneInfo><wpml:droneEnumValue>{drone}</wpml:droneEnumValue><wpml:droneSubEnumValue>{variante}</wpml:droneSubEnumValue></wpml:droneInfo></wpml:missionConfig>")
+    points = "".join(
+        f"<Placemark><Point><coordinates>{lo:.7f},{la:.7f}</coordinates></Point><wpml:index>{i}</wpml:index><wpml:executeHeight>{h}</wpml:executeHeight><wpml:waypointSpeed>{v}</wpml:waypointSpeed>"
+        "<wpml:waypointHeadingParam><wpml:waypointHeadingMode>followWayline</wpml:waypointHeadingMode><wpml:waypointHeadingAngle>0</wpml:waypointHeadingAngle><wpml:waypointPoiPoint>0.000000,0.000000,0.000000</wpml:waypointPoiPoint>"
+        "<wpml:waypointHeadingAngleEnable>1</wpml:waypointHeadingAngleEnable><wpml:waypointHeadingPathMode>followBadArc</wpml:waypointHeadingPathMode><wpml:waypointHeadingPoiIndex>0</wpml:waypointHeadingPoiIndex></wpml:waypointHeadingParam>"
+        "<wpml:waypointTurnParam><wpml:waypointTurnMode>toPointAndStopWithDiscontinuityCurvature</wpml:waypointTurnMode><wpml:waypointTurnDampingDist>0</wpml:waypointTurnDampingDist></wpml:waypointTurnParam>"
+        f"<wpml:useStraightLine>1</wpml:useStraightLine><wpml:actionGroup><wpml:actionGroupId>{i + 1}</wpml:actionGroupId><wpml:actionGroupStartIndex>{i}</wpml:actionGroupStartIndex><wpml:actionGroupEndIndex>{i}</wpml:actionGroupEndIndex>"
+        "<wpml:actionGroupMode>parallel</wpml:actionGroupMode><wpml:actionTrigger><wpml:actionTriggerType>reachPoint</wpml:actionTriggerType></wpml:actionTrigger>"
+        f"<wpml:action><wpml:actionId>{i + 1}</wpml:actionId><wpml:actionActuatorFunc>gimbalRotate</wpml:actionActuatorFunc><wpml:actionActuatorFuncParam><wpml:gimbalHeadingYawBase>aircraft</wpml:gimbalHeadingYawBase>"
+        "<wpml:gimbalRotateMode>absoluteAngle</wpml:gimbalRotateMode><wpml:gimbalPitchRotateEnable>1</wpml:gimbalPitchRotateEnable><wpml:gimbalPitchRotateAngle>-90</wpml:gimbalPitchRotateAngle>"
+        "<wpml:gimbalRollRotateEnable>0</wpml:gimbalRollRotateEnable><wpml:gimbalRollRotateAngle>0</wpml:gimbalRollRotateAngle><wpml:gimbalYawRotateEnable>0</wpml:gimbalYawRotateEnable><wpml:gimbalYawRotateAngle>0</wpml:gimbalYawRotateAngle>"
+        "<wpml:gimbalRotateTimeEnable>0</wpml:gimbalRotateTimeEnable><wpml:gimbalRotateTime>0</wpml:gimbalRotateTime><wpml:payloadPositionIndex>0</wpml:payloadPositionIndex></wpml:actionActuatorFuncParam></wpml:action></wpml:actionGroup>"
+        "<wpml:waypointGimbalHeadingParam><wpml:waypointGimbalPitchAngle>-90</wpml:waypointGimbalPitchAngle><wpml:waypointGimbalYawAngle>0</wpml:waypointGimbalYawAngle></wpml:waypointGimbalHeadingParam></Placemark>\n"
+        for i, (la, lo) in enumerate(q for s in vol for q in s))
+    tete = f'<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="{ns}"><Document>'
+    f = io.BytesIO()
+    with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("wpmz/template.kml", f"{tete}<wpml:author>fly</wpml:author><wpml:createTime>{ms}</wpml:createTime><wpml:updateTime>{ms}</wpml:updateTime>{config}</Document></kml>\n")
+        z.writestr("wpmz/waylines.wpml", f"{tete}{config}<Folder><wpml:templateId>0</wpml:templateId><wpml:executeHeightMode>relativeToStartPoint</wpml:executeHeightMode><wpml:waylineId>0</wpml:waylineId>"
+                   f"<wpml:distance>0</wpml:distance><wpml:duration>0</wpml:duration><wpml:autoFlightSpeed>{v}</wpml:autoFlightSpeed>\n{points}</Folder></Document></kml>\n")
+    return f.getvalue()
+
+
 def litchi(vol, plan):
     """Mission Litchi (CSV) : une photo tous les « pas » mètres, caméra vers le bas."""
     f = io.StringIO()
@@ -218,7 +269,7 @@ LISEZMOI = """PLAN DE VOL : QUEL FICHIER OUVRIR ?
    recopiez la hauteur et les recouvrements ci-dessous.
 
 2. Litchi (Phantom 4 Pro)
-   Importez litchi_vol_1.csv dans Litchi Mission Hub (Missions > Import).
+   Importez litchi_vol_1.csv dans Litchi Hub (flylitchi.com/hub).
    Réglez ensuite vous-même : Heading Mode = Custom, Path Mode = Straight Lines, Finish Action = RTH.
 
 3. Mission Planner ou QGroundControl (drones Pixhawk)
@@ -226,6 +277,21 @@ LISEZMOI = """PLAN DE VOL : QUEL FICHIER OUVRIR ?
 
 4. Google Earth
    Ouvrez trajet.kml pour voir les lignes en 3D.
+
+5. DJI Fly (Mini 4 Pro, Mini 5 Pro, Air 3, Mavic 3) : dji_fly_vol_1.kmz
+   DJI Fly n'a pas de bouton d'import. Il faut remplacer un trajet déjà créé.
+   a. Dans DJI Fly, créez un petit trajet de 2 points, enregistrez-le, puis fermez DJI Fly.
+   b. Reliez la radiocommande (RC 2) ou le téléphone à l'ordinateur par USB, en mode transfert de fichiers.
+   c. Ouvrez Android/data/dji.go.v5/files/waypoint/ puis le dossier le plus récent.
+      Sur iPhone : application Fichiers > DJI Fly > waypoint ou wayline_mission.
+   d. Copiez d'abord le fichier .kmz qui s'y trouve sur votre ordinateur : c'est votre sauvegarde.
+   e. Donnez exactement son nom à dji_fly_vol_1.kmz et mettez-le à sa place.
+   f. Rouvrez DJI Fly. L'ancienne image du trajet peut rester affichée, c'est normal.
+      Vérifiez chaque point, la hauteur, la vitesse et la fin (retour au départ).
+   g. AVANT de lancer le trajet : mode Photo, format 4:3, 12 MP, photo minutée toutes les {minuterie} s, puis lancez la minuterie.
+      Le fichier ne déclenche pas les photos lui-même. Ne changez pas la vitesse : elle règle le recouvrement.
+   h. Un trajet par batterie : refaites ces étapes pour chaque fichier.
+   Cette méthode n'est pas officielle. Une mise à jour de DJI Fly peut la bloquer.
 
 RÉGLAGES
 {reglages}
@@ -238,14 +304,16 @@ Ces fichiers viennent d'un prototype de recherche : ils n'ont pas encore été e
 """
 
 
-def archive(plan, nom, reglages):
+def archive(plan, nom, reglages, fly=False, codes=None):
     f = io.BytesIO()
     with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("LISEZMOI.txt", LISEZMOI.format(reglages="\n".join(f"{a} : {b}" for a, b in reglages)))
+        z.writestr("LISEZMOI.txt", LISEZMOI.format(minuterie=MINUTERIE, reglages="\n".join(f"{a} : {b}" for a, b in reglages)))
         z.writestr("zone.kml", kml_zone(plan, nom))
         z.writestr("trajet.kml", kml_trajet(plan, nom))
         z.writestr("zone.geojson", json.dumps({"type": "Feature", "properties": {"nom": nom}, "geometry": {"type": "Polygon", "coordinates": [[[lo, la] for la, lo in [*plan["zone"], plan["zone"][0]]]]}}, ensure_ascii=False))
         for i, v in enumerate(plan["vols"], 1):
+            if fly:
+                z.writestr(f"dji_fly_vol_{i}.kmz", dji_fly(v, plan, codes))
             z.writestr(f"litchi_vol_{i}.csv", litchi(v, plan))
             z.writestr(f"pixhawk_vol_{i}.waypoints", ardupilot(v, plan))
     return f.getvalue()
