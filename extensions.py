@@ -18,7 +18,10 @@ CATALOGUE = {"plan_vol": ("Plan de vol automatique", ":material/flight_takeoff:"
                            "Vérifie les aérodromes, la hauteur permise et la distance au pilote.", "Donne les fichiers pour DJI Fly, DJI Pilot 2, Litchi, Mission Planner et Google Earth.")),
              "orthophoto": ("Orthophoto", ":material/auto_awesome_mosaic:", "Assemble les photos d'un vol en une seule grande image, placée sur la carte.",
                             ("Accepte jusqu'à 100 photos, réduites avant l'envoi.", "Corrige l'inclinaison du drone et le relief.", "Dit si le résultat est bon ou à vérifier.",
-                             "Envoie l'image vers les outils Maisons, Inondations et Orpaillage."))}
+                             "Envoie l'image vers les outils Maisons, Inondations et Orpaillage.")),
+             "surveillance": ("Surveillance par satellite", ":material/satellite_alt:", "Regarde une zone à votre place et vous alerte quand quelque chose change.",
+                              ("Compare les images récentes avec la même saison un an plus tôt.", "Repère le terrain mis à nu, la végétation disparue, les zones brûlées et l'eau nouvelle.",
+                               "Garde vos zones et les revérifie quand vous ouvrez la page.", "Crée un dossier ou un plan de vol à partir d'une alerte."))}
 _meta = sa.MetaData()
 DEM = sa.Table("demandes_extension", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("extension", sa.String(40), nullable=False),
                sa.Column("agent", sa.String(40)), sa.Column("nom", sa.String(80), nullable=False), sa.Column("organisme", sa.String(80)), sa.Column("contact", sa.String(120)),

@@ -108,7 +108,9 @@ def analyser(tous, miniers):
         if (d := q.get("ecart")) is not None:
             (fort if d > 5000 else moyen if d > 1000 else pour).append(
                 f"La photo a été prise à {d / 1000:.0f} km de l'emplacement indiqué." if d > 1000 else "La position contenue dans la photo correspond à l'emplacement indiqué.")
-        if q.get("prise"):
+        if q.get("satellite"):
+            pour.append("Changement vu sur deux images satellite récentes. À confirmer sur place.")
+        elif q.get("prise"):
             pour.append("Photo prise dans l'application, au moment du signalement.")
         elif q.get("age") is not None:
             (moyen if q["age"] > 30 else pour).append(f"{nom} prise il y a {q['age']} jours." if q["age"] > 1 else f"{nom} prise la veille ou le jour même.")
@@ -120,7 +122,7 @@ def analyser(tous, miniers):
             moyen.append("Bande unie au bord de l'image : il peut s'agir d'une capture d'écran.")
         if k and k["lumiere"] < 30:
             moyen.append("Photo très sombre.")
-        elif k and k["nettete"] < 15:
+        elif k and k["nettete"] < 15 and not q.get("satellite"):
             moyen.append("Photo floue ou presque vide.")
         pres = [y for y in tous if y is not x and y not in jumeaux and metres((x["lat"], x["lon"]), (y["lat"], y["lon"])) <= 1000]
         if sum(abs((x["recu"] - y["recu"]).total_seconds()) <= 1800 for y in pres) >= 2:
@@ -130,7 +132,8 @@ def analyser(tous, miniers):
         s = max((v for _, v in x["indices"]), default=0)
         if x["nature"] in miniers:
             if not s:
-                moyen.append("Le modèle n'a trouvé aucun indice. Il en manque souvent : regardez la photo.")
+                if not q.get("satellite"):
+                    moyen.append("Le modèle n'a trouvé aucun indice. Il en manque souvent : regardez la photo.")
             elif s >= .5:
                 pour.append(f"Le modèle a trouvé un indice (score {s * 100:.0f} / 100).")
         x["contre"], x["pour"] = fort + moyen, pour

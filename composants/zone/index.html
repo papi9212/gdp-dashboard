@@ -43,11 +43,12 @@ function peindre(){
   const t=$("t");let ok=false,x;
   if(z.length<3)x=mode==="coins"?`${coins.length} coin${coins.length>1?"s":""} sur 3 au moins`:"";
   else{const h=surface(z),f=Math.max(1,Math.round(h/.714));
-    if(h>90)x=mode==="cadre"?"Zone trop grande":"Zone trop grande : rapprochez les coins";else if(h<.25)x="Zone trop petite";
+    if(lim){const km=Math.sqrt(h/100);if(km>lim.maxi)x="Zone trop grande";else if(km<lim.mini)x="Zone trop petite";else{ok=true;x=km.toFixed(1).replace(".",",")+" km de large"}}
+    else if(h>90)x=mode==="cadre"?"Zone trop grande":"Zone trop grande : rapprochez les coins";else if(h<.25)x="Zone trop petite";
     else{ok=true;x=h<.714*1.5?"1 terrain de foot":`${f} terrains de foot`;if(h>30)x+=" : plusieurs batteries"}}
   t.textContent=x;t.className=ok||mode==="coins"&&z.length<3?"":"non";$("ok").disabled=!ok;
   $("carre").className=forme==="carre"?"actif":"";$("bande").className=forme==="bande"?"actif":""}
-let q=null;
+let q=null;let lim=null;
 async function nettete(){ // jusqu'à quel zoom la photo satellite existe ici
   if(carte.getZoom()<15)return;const c=carte.getCenter(),k=c.lat.toFixed(2)+c.lng.toFixed(2);if(k===q)return;q=k;
   try{const u=ESRI+`World_Imagery/MapServer/4/query?geometry=${c.lng.toFixed(3)},${c.lat.toFixed(3)}&geometryType=esriGeometryPoint&inSR=4326&outFields=MaxMapLevel&returnGeometry=false&f=json`;
@@ -70,7 +71,7 @@ addEventListener("message",e=>{if(e.data.type!=="streamlit:render")return;const 
     photo=L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:20,maxNativeZoom:17,attribution:"Esri, Vantor, Earthstar Geographics"}).addTo(carte);
     for(const n of["World_Transportation","World_Boundaries_and_Places"])L.tileLayer(ESRI+"Reference/"+n+"/MapServer/tile/{z}/{y}/{x}",{maxZoom:20,maxNativeZoom:17}).addTo(carte);
     carte.on("move zoom resize",peindre);carte.on("moveend",nettete);carte.on("click",x=>{if(mode==="coins"&&coins.length<20){coins.push(x.latlng);marquer()}});
-    forme=v.forme||"carre";angle=v.angle||0;coins=(v.coins||[]).map(p=>L.latLng(p))}
+    lim=a.limites||null;if(a.bouton)$("ok").textContent=a.bouton;if(lim)$("formes").style.display=$("mode").style.display="none";forme=v.forme||"carre";angle=v.angle||0;coins=(v.coins||[]).map(p=>L.latLng(p))}
   if(tour!==a.tour){tour=a.tour;carte.setView([v.lat,v.lon],v.zoom);if(a.neuf)coins=[];changer(v.mode||mode);nettete()}
   $("ok").disabled=false;peindre();taille()});
 addEventListener("resize",()=>{carte&&carte.invalidateSize();taille()});dire("componentReady",{apiVersion:1});taille();

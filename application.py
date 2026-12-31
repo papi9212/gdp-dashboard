@@ -59,6 +59,7 @@ P = {n: st.Page(f"vues/{n}.py", title=t, icon=i, default=n == "accueil") for n, 
     ("extensions_vue", "Extensions", ":material/extension:"),
     ("plan_vol", "Plan de vol", ":material/flight_takeoff:"),
     ("orthophoto", "Orthophoto", ":material/auto_awesome_mosaic:"),
+    ("surveillance", "Surveillance", ":material/satellite_alt:"),
     ("demandes", "Demandes d'extension", ":material/approval:"))}
 st.session_state.pages = P
 

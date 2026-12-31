@@ -33,4 +33,6 @@ FIABILITE = [
      "À retenir": "L'eau annoncée est juste à 82 %, mais plus de la moitié de l'eau est manquée."},
     {"Outil": "Occupation du sol", "Testé sur": "27 images d'Accra, jamais vues", "Résultat": "83 % des pixels justes en trois groupes (68 % avant)", "Marge (95 %)": "Non calculée",
      "À retenir": "Six classes. Bâtiments : IoU 0,50. Le sol nu n'est presque jamais reconnu. Aucun score au Sénégal."},
+    {"Outil": "Surveillance par satellite", "Testé sur": "21 zones du Sénégal, images Sentinel-2 réelles", "Résultat": "Pas de score : alertes regardées à l'œil", "Marge (95 %)": "Non calculée",
+     "À retenir": "Repère bien les nouvelles zones minières et les grands chantiers. Se trompe souvent dans les champs, comme près de Kaffrine. Aucune vérification au sol."},
 ]

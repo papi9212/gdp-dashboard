@@ -6,6 +6,7 @@ import streamlit.components.v1 as components
 _zone = components.declare_component("choix_zone", path=str(Path(__file__).parent / "composants" / "zone"))
 
 
-def choisir(vue, tour, cle):
-    """Renvoie {t, zone, vue} quand la personne appuie sur « Voler ici », sinon None. Un nouveau « tour » recentre la carte."""
-    return _zone(vue=vue, tour=tour, key=cle, default=None)
+def choisir(vue, tour, cle, limites=None, bouton=None):
+    """Renvoie {t, zone, vue} quand la personne appuie sur « Voler ici », sinon None. Un nouveau « tour » recentre la carte.
+    limites : {"mini", "maxi"} en km de large, pour un simple carré."""
+    return _zone(vue=vue, tour=tour, limites=limites, bouton=bouton, key=cle, default=None)
