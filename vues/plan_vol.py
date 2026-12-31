@@ -295,7 +295,7 @@ reglages = [("Drone et but", f"{nom_drone.split(' et ')[0]}, {but.split(' et ')[
 codes = None
 with st.expander("Détails pour un spécialiste", icon=":material/tune:"):
     st.table([{"Réglage": a, "Valeur": b} for a, b in reglages], hide_index=True)
-    st.caption(f"Conseil : {conseil} Après le vol, assemblez les photos en orthophoto (WebODM, Metashape ou Pix4D), puis ajoutez-la dans l'outil d'analyse.")
+    st.caption(f"Conseil : {conseil}")
     if app == "fly":
         st.write("**Pour que DJI Fly accepte mieux le plan :** créez un trajet de 2 points dans DJI Fly, et ajoutez son fichier .kmz ici. L'application reprend les codes de votre drone.")
         if f := st.file_uploader("Trajet DJI Fly (.kmz)", ["kmz"], max_upload_size=5):
@@ -314,6 +314,7 @@ elif not stops or st.checkbox("J'ai lu les points en rouge, et j'ai obtenu les a
     with b:
         rapport("plan_de_vol.pdf", "Plan de vol", [(dessin(plan), "Rouge : la zone. Une couleur par batterie. Point blanc : le départ. Fond : Esri.")], reglages, RAPPEL, "pv_pdf",
                 [("Contrôles automatiques", "\n".join("- " + t for _, t in alertes) or "Aucun problème trouvé sur les points vérifiés."), ("Conseil", conseil)])
+st.page_link(S.pages["orthophoto"], label="Après le vol : assembler mes photos", icon=":material/auto_awesome_mosaic:")
 suivant(None)
 with st.expander("Toutes les règles de vol au Sénégal", icon=":material/gavel:"):
     st.write(RAPPEL)

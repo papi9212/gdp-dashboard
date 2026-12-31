@@ -54,7 +54,11 @@ with acces.base_ouverte():
                        "État": extensions.etat(x), "Début": x["debut"], "Fin": x["fin"]} for x in autres], hide_index=True,
                      column_config={"Début": st.column_config.DateColumn(format="DD/MM/YYYY"), "Fin": st.column_config.DateColumn(format="DD/MM/YYYY")})
         par = {x["id"]: x for x in autres}
-        i = st.selectbox("Modifier un accès", list(par), format_func=lambda i: f"N° {i}, {par[i]['nom']}, {extensions.etat(par[i]).lower()}")
+        ids = list(par)
+        i = st.selectbox("Modifier un accès", ids, index=ids.index(S.ext_choix) if S.get("ext_choix") in par else 0, format_func=lambda i: f"N° {i}, {par[i]['nom']}, {extensions.CATALOGUE[par[i]['extension']][0]}, {extensions.etat(par[i]).lower()}")
+        S.ext_choix = i  # la liste garde la même personne après une action
+        st.markdown("**Personne choisie :**")
+        st.text(f"{par[i]['nom']}, {extensions.CATALOGUE[par[i]['extension']][0]}")
         x, e = par[i], extensions.etat(par[i])
         with st.container(horizontal=True, vertical_alignment="bottom"):
             if e in (extensions.ACTIVE, "Terminée"):

@@ -15,7 +15,10 @@ sa = base.sa
 # page : (nom, icône, résumé, ce qu'elle fait)
 CATALOGUE = {"plan_vol": ("Plan de vol automatique", ":material/flight_takeoff:", "Prépare un vol de drone à partir d'une zone dessinée sur la carte.",
                           ("Choisit la hauteur, la direction des lignes et la vitesse.", "Compte les photos, la durée et les batteries.",
-                           "Vérifie les aérodromes, la hauteur permise et la distance au pilote.", "Donne les fichiers pour DJI Fly, DJI Pilot 2, Litchi, Mission Planner et Google Earth."))}
+                           "Vérifie les aérodromes, la hauteur permise et la distance au pilote.", "Donne les fichiers pour DJI Fly, DJI Pilot 2, Litchi, Mission Planner et Google Earth.")),
+             "orthophoto": ("Orthophoto", ":material/auto_awesome_mosaic:", "Assemble les photos d'un vol en une seule grande image, placée sur la carte.",
+                            ("Accepte jusqu'à 100 photos, réduites avant l'envoi.", "Corrige l'inclinaison du drone et le relief.", "Dit si le résultat est bon ou à vérifier.",
+                             "Envoie l'image vers les outils Maisons, Inondations et Orpaillage."))}
 _meta = sa.MetaData()
 DEM = sa.Table("demandes_extension", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("extension", sa.String(40), nullable=False),
                sa.Column("agent", sa.String(40)), sa.Column("nom", sa.String(80), nullable=False), sa.Column("organisme", sa.String(80)), sa.Column("contact", sa.String(120)),
@@ -53,7 +56,7 @@ def licences():
     a = S.get("agent")
     if a and a["role"] == "admin":
         return {n: None for n in CATALOGUE}
-    qui = a["id"] if a else S.get("ext_code")
+    qui = a["id"] if a else S.get("ext_codes")  # visiteur : un code par extension
     if not qui:
         return {}
     v = S.get("ext_vues")
@@ -61,7 +64,7 @@ def licences():
         return v[2]
     try:
         with _db().connect() as c:
-            filtre = DEM.c.agent == qui if a else sa.and_(DEM.c.code == qui, DEM.c.agent.is_(None))
+            filtre = DEM.c.agent == qui if a else sa.and_(DEM.c.code.in_(qui), DEM.c.agent.is_(None))
             r = {l.extension: l.fin for l in c.execute(sa.select(DEM.c.extension, DEM.c.fin).where(filtre, DEM.c.statut == ACTIVE, DEM.c.fin > base._maintenant()).order_by(DEM.c.fin))}
     except sa.exc.SQLAlchemyError:
         return {}
@@ -122,7 +125,7 @@ def saisir(ext, code):
     S.pop("ext_essais", None)
     S.pop("ext_vues", None)
     if not a:
-        S.ext_code = h
+        S.ext_codes = tuple({*S.get("ext_codes", ()), h})
     return fin
 
 

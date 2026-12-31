@@ -1,0 +1,39 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
+body{margin:0;font-family:"Source Sans Pro","Source Sans 3",system-ui,sans-serif;color:#17302D}
+button{width:100%;min-height:60px;border:0;border-radius:8px;background:#0E6B62;color:#fff;font-family:inherit;font-weight:600;font-size:18px;cursor:pointer;padding:12px}
+button:hover{background:#0B4A47}button:focus-visible{outline:3px solid #F2A541;outline-offset:-3px}button:disabled{opacity:.75;cursor:wait}
+p{margin:8px 2px 0;font-size:16px;line-height:1.4}#b div{height:100%;width:0;background:#F2A541;transition:width .2s}
+#b{height:12px;border-radius:6px;background:#E4EBE9;margin-top:10px;overflow:hidden}[hidden]{display:none!important}
+</style></head><body><input id="f" type="file" multiple hidden><button id="c" type="button">🖼️ Choisir toutes les photos du vol</button><div id="b" hidden><div></div></div><p id="m" role="status" hidden></p><script>
+const f=document.getElementById("f"),c=document.getElementById("c"),b=document.getElementById("b"),m=document.getElementById("m");
+let file=[],i=0,total=0,maxi=100,cote=1600,lot=0,attend=0,envoi=0,rates=0,verrou=null;
+const dire=(type,x={})=>parent.postMessage({isStreamlitMessage:true,type:"streamlit:"+type,...x},"*");
+const taille=()=>dire("setFrameHeight",{height:document.body.scrollHeight+4});
+const texte=t=>{m.hidden=!t;m.textContent=t||"";taille()};
+const valeur=v=>dire("setComponentValue",{dataType:"json",value:v});
+// Les données du drone (position, hauteur, angle) sont recopiées dans la photo réduite
+function donnees(u){const r=[];let i=2;while(i<u.length-4&&u[i]===0xFF&&u[i+1]!==0xDA){const n=(u[i+2]<<8|u[i+3])+2;if(u[i+1]===0xE1)r.push(u.slice(i,i+n));i+=n}return r}
+async function reduire(x){
+  const u=new Uint8Array(await x.slice(0,400000).arrayBuffer());if(u[0]!==0xFF||u[1]!==0xD8)throw 0;
+  const im=await createImageBitmap(x,{imageOrientation:"none"}),k=Math.min(1,cote/Math.max(im.width,im.height));
+  const t=document.createElement("canvas");t.width=Math.round(im.width*k);t.height=Math.round(im.height*k);
+  const g=t.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(im,0,0,t.width,t.height);im.close();
+  const j=new Uint8Array(await (await new Promise(r=>t.toBlob(r,"image/jpeg",.85))).arrayBuffer());
+  const o=new Blob([j.slice(0,2),...donnees(u),j.slice(2)]);t.width=0;
+  return new Promise(r=>{const l=new FileReader();l.onload=()=>r(l.result.split(",")[1]);l.readAsDataURL(o)})}
+async function suivant(){
+  const p=[];while(i<file.length&&p.length<6){const x=file[i++];b.firstChild.style.width=100*i/file.length+"%";texte(`Préparation : photo ${i} sur ${file.length}. Gardez cette page ouverte.`);
+    try{p.push({nom:x.name,image:await reduire(x)})}catch(e){rates++}}
+  attend=++lot;valeur({envoi,lot,photos:p,total:file.length,fini:i>=file.length,rates})}
+c.onclick=()=>f.click();
+f.onchange=async()=>{file=[...f.files].filter(x=>/\.jpe?g$/i.test(x.name)||x.type==="image/jpeg").sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  const autres=f.files.length-file.length;f.value="";
+  if(!file.length)return texte("Aucune photo JPG. Choisissez les fichiers qui finissent par .JPG, pas .DNG.");
+  if(file.length>maxi)return texte(`${file.length} photos, c'est trop. Choisissez-en ${maxi} au plus : une seule batterie à la fois.`);
+  c.disabled=true;b.hidden=false;i=0;lot=0;rates=autres;envoi=Date.now();try{verrou=await navigator.wakeLock.request("screen")}catch(e){}
+  suivant()};
+addEventListener("message",e=>{if(e.data.type!=="streamlit:render")return;const a=e.data.args;maxi=a.maxi;cote=a.cote;
+  if(attend&&a.recu&&a.recu[0]===envoi&&a.recu[1]>=attend){attend=0;if(i<file.length)suivant();else{texte("Photos reçues.");verrou&&verrou.release()}}
+  taille()});
+addEventListener("resize",taille);dire("componentReady",{apiVersion:1});taille();
+</script></body></html>

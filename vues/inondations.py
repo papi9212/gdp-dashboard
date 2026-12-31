@@ -1,5 +1,7 @@
 import numpy as np
 import streamlit as st
+
+import orthophoto_calcul
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
@@ -23,6 +25,7 @@ titre("Inondations", "Ajoutez une photo aérienne prise pendant l'inondation. L'
       f"- {LIMITES}")
 a, b = st.columns(2)
 f1 = a.file_uploader("Image pendant l'inondation", FORMATS, key="ino_f1")
+f1 = f1 or orthophoto_calcul.recue("inondations")
 f0 = b.file_uploader("Même zone avant l'inondation (facultatif)", FORMATS, key="ino_f0", help="Permet de ne pas compter l'eau déjà là : mer, fleuve, bassin.")
 if not f1:
     apercu("inondation")

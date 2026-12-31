@@ -8,6 +8,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 import streamlit as st
+
+import orthophoto_calcul
 from fpdf import FPDF
 from PIL import Image
 
@@ -59,6 +61,8 @@ def choisir(cle, etiquettes, exemples, bouton):
                 for i, (c, t) in enumerate(zip(st.columns(len(etiquettes)), etiquettes))]
     if any(fichiers):
         st.session_state[e] = False
+    elif cle == "bati1" and (o := orthophoto_calcul.recue("maisons")):
+        return [o]
     elif st.session_state.get(e):
         a, b = st.columns([4, 1], vertical_alignment="center")
         a.caption(f"Exemple affiché : {bouton[1]}. {SOURCE}")

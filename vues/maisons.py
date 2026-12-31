@@ -49,8 +49,10 @@ with o1:
     if f:
         if st.session_state.get("bati_vu") != f[0].file_id:
             st.session_state.update(bati_vu=f[0].file_id, terrains=[], rect=None, clic_vu=None)
+            if f[0].name == "orthophoto.tif":  # vient de l'extension Orthophoto : photos de drone
+                st.session_state.type1 = "Drone"
         S = st.session_state
-        type_image = st.segmented_control("Type d'image", TYPES, default=TYPES[0], key="type1", help=AIDE) or TYPES[0]
+        type_image = st.segmented_control("Type d'image", TYPES, default=None if "type1" in S else TYPES[0], key="type1", help=AIDE) or TYPES[0]
         image, coins = lire_image(f[0]), coins_du_fichier(f[0])
         h, w = image.shape[:2]
         classes = analyser("bati.onnx", image, type_image == "Drone")

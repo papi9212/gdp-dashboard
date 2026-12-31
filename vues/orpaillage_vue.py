@@ -2,6 +2,8 @@ import folium
 import numpy as np
 import requests
 import streamlit as st
+
+import orthophoto_calcul
 from PIL import Image, ImageDraw
 from streamlit_folium import st_folium
 
@@ -28,7 +30,7 @@ titre("Orpaillage", "Ajoutez une photo ou une vue aérienne. L'outil encadre les
       f"- Deux modèles YOLOv9 : le premier trie les images, le second aide à placer les cadres.\n- {LIMITES}\n- Cette page n'enregistre et ne transmet rien : vous téléchargez vous-même le résultat.\n"
       "- Protégez les personnes : ne montrez pas de visage et ne notez pas votre nom dans la fiche si vous signalez un site.")
 st.subheader("1. L'image", anchor=False)
-fichier = st.file_uploader("Photo, image de drone ou de satellite", ["jpg", "jpeg", "png", "tif", "tiff"])
+fichier = st.file_uploader("Photo, image de drone ou de satellite", ["jpg", "jpeg", "png", "tif", "tiff"]) or orthophoto_calcul.recue("orpaillage_vue")
 coins = None
 if fichier:
     coins = coins_du_fichier(fichier)
