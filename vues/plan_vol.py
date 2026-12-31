@@ -5,17 +5,16 @@ import folium
 import numpy as np
 import requests
 import streamlit as st
-from folium.plugins import Draw
 from PIL import Image, ImageDraw
 from streamlit_folium import st_folium
 
+import choix_zone
 import ecouter
 import extensions
 import satellite
 import vol
-from commun import nombre, rapport, titre
+from commun import rapport, titre
 from detection import chercher_lieu
-from ma_position import bouton_position
 from territoire import region
 
 S = st.session_state
@@ -36,11 +35,11 @@ if "plan_vol" not in extensions.actives():
 
 S.setdefault("pv_etape", 1)
 S.setdefault("pv_zone", None)
-S.setdefault("pv_centre", None)
+S.setdefault("pv_vue", {"lat": 14.4974, "lon": -14.4524, "zoom": 7})
 S.setdefault("pv_depart", None)
 S.setdefault("pv_tour", 0)  # change la clé de la carte pour la recentrer
 if s := S.pop("pv_dossier", None):  # arrivée depuis un dossier
-    S.update(pv_centre=(s[0], s[1]), pv_zone=vol.carre(s[0], s[1], 200), pv_depart=None, pv_nom=s[2], pv_tour=S.pv_tour + 1, pv_etape=2)
+    S.update(pv_vue={"lat": s[0], "lon": s[1], "zoom": 17}, pv_zone=vol.carre(s[0], s[1], 200), pv_depart=None, pv_nom=s[2], pv_tour=S.pv_tour + 1, pv_etape=2)
     if s[3] in vol.BUTS:
         S.pv_but = s[3]
 
@@ -112,13 +111,7 @@ def suivant(texte, pret=True):
             st.button(texte, type="primary", icon=":material/arrow_forward:", disabled=not pret, on_click=aller, args=(S.pv_etape + 1,), width="stretch", key="suite")
 
 
-def centrer(lat, lon):
-    """Nouveau centre : la zone carrée suit."""
-    S.pv_centre, S.pv_depart, S.pv_tour = (lat, lon), None, S.pv_tour + 1
-    S.pv_zone = vol.carre(lat, lon, S.get("pv_cote") or 200)
-
-
-for k in ("pv_but", "pv_cote", "pv_libre"):  # garder les réponses quand on change d'écran
+for k in ("pv_but",):  # garder les réponses quand on change d'écran
     if k in S:
         S[k] = S[k]
 if not S.pv_zone:
@@ -131,60 +124,26 @@ if S.get("pv_etape_vue", 1) != S.pv_etape:
 # ---------- 1. Où ? ----------
 if S.pv_etape == 1:
     st.subheader("Où voulez-vous voler ?", anchor=False)
-    g = bouton_position("pv_gps")
-    if g and g["t"] != S.get("pv_gps_t"):
-        S.pv_gps_t = g["t"]
-        centrer(g["lat"], g["lng"])
-        st.rerun()
     with st.form("pv_lieu", border=False):
         a, b = st.columns([3, 1], vertical_alignment="bottom")
-        lieu = a.text_input("Ou écrivez une ville, un village", placeholder="Kédougou")
+        lieu = a.text_input("Écrivez une ville ou un village", placeholder="Kédougou")
         if b.form_submit_button("Chercher", width="stretch") and lieu.strip():
             try:
                 t = chercher_lieu(lieu.strip())
             except requests.RequestException:
-                st.warning("La recherche ne répond pas. Touchez la carte.")
+                st.warning("La recherche ne répond pas. Glissez la carte jusqu'à l'endroit.")
             else:
                 if t:
-                    centrer(t[0], t[1])
-                    st.rerun()
-                st.warning("Lieu introuvable. Essayez une ville plus grande, puis touchez la carte.")
-    libre = S.get("pv_libre", False)
-    if S.pv_centre and not libre:
-        with st.container(key="gros"):
-            c = st.segmented_control("Taille de la zone", [100, 200, 400], default=None if "pv_cote" in S else 200, key="pv_cote", width="stretch",
-                                     format_func={100: "Petite", 200: "Moyenne", 400: "Grande"}.get) or 200
-        st.caption({100: "Environ 1 terrain de football.", 200: "Environ 6 terrains de football.", 400: "Environ 22 terrains de football."}[c])
-        if S.get("pv_cote_vu", 200) != c:
-            S.pv_cote_vu, S.pv_zone, S.pv_depart = c, vol.carre(*S.pv_centre, c), None
-    st.write("**Touchez le pentagone sur la carte**, puis touchez chaque coin de la zone. Finissez sur le premier coin." if libre else
-             "**Le carré rouge sera photographié.** Touchez la carte pour le déplacer." if S.pv_zone else "**Touchez la carte** à l'endroit à photographier.")
-    c = S.pv_centre
-    carte = fond_de_carte(c or [14.4974, -14.4524], 16 if c else 7)
-    if libre:
-        Draw(draw_options={"polyline": False, "circle": False, "marker": False, "circlemarker": False, "polygon": {"allowIntersection": False}}, edit_options={"edit": False}).add_to(carte)
-    if S.pv_zone:
-        folium.Polygon(S.pv_zone, color="#E31B23", weight=4, fill=True, fill_opacity=.1).add_to(carte)
-    r = st_folium(carte, height=430, use_container_width=True, returned_objects=["last_active_drawing"] if libre else ["last_clicked"], key=f"pv_carte{S.pv_tour}{libre}") or {}
-    if libre and (g := r.get("last_active_drawing")) and g["geometry"]["type"] == "Polygon" and g != S.get("pv_dessin"):
-        z = [(la, lo) for lo, la in g["geometry"]["coordinates"][0][:-1]]
-        S.pv_dessin, S.pv_zone, S.pv_depart, S.pv_centre = g, z, None, tuple(np.mean(z, 0))
-        st.rerun()
-    if not libre and (q := r.get("last_clicked")) and q != S.get("pv_touche"):
-        S.pv_touche = q
-        centrer(q["lat"], q["lng"])
-        st.rerun()
-    probleme = None
-    if S.pv_zone:
-        ha = vol.surface(S.pv_zone)
-        if vol._croise(S.pv_zone):
-            probleme = "Le contour se croise. Dessinez la zone de nouveau."
-        elif not .2 <= ha <= 400:
-            probleme = f"La zone mesure {nombre(ha)} hectares. Elle doit faire entre 0,2 et 400 hectares."
-        if probleme:
-            st.error(probleme)
-    suivant("Continuer", bool(S.pv_zone) and not probleme)
-    st.toggle("Dessiner la zone moi-même", key="pv_libre")
+                    S.pv_vue, S.pv_tour = {**S.pv_vue, "lat": t[0], "lon": t[1], "zoom": 16}, S.pv_tour + 1
+                else:
+                    st.warning("Lieu introuvable. Essayez une ville plus grande, puis glissez la carte.")
+    r = choix_zone.choisir(S.pv_vue, S.pv_tour, f"pv_zone{S.get('pv_visite', 0)}")
+    if r and r["t"] != S.get("pv_zone_t"):
+        z = [(float(la), float(lo)) for la, lo in r["zone"]][:20]
+        if len(z) >= 3 and not vol._croise(z) and .2 <= vol.surface(z) <= 120:
+            S.update(pv_zone_t=r["t"], pv_zone=z, pv_vue=r["vue"], pv_depart=None, pv_etape=2, pv_tour=S.pv_tour + 1, pv_visite=S.get("pv_visite", 0) + 1)
+            st.rerun()
+        st.error("Cette zone ne convient pas. Déplacez le cadre et essayez encore.")
     st.stop()
 
 # ---------- 2. Quoi ? ----------

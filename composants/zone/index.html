@@ -1,0 +1,77 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="leaflet.css"><style>
+*{box-sizing:border-box}body{margin:0;font-family:"Source Sans Pro","Source Sans 3",system-ui,sans-serif;color:#17302D}
+button{min-height:52px;border-radius:8px;font:600 17px/1.2 inherit;font-family:inherit;font-weight:600;font-size:17px;cursor:pointer;padding:8px 12px;border:2px solid #0E6B62;background:#fff;color:#0E6B62}
+button:focus-visible{outline:3px solid #F2A541;outline-offset:-3px}button:disabled{opacity:.55;cursor:not-allowed}
+.plein{background:#0E6B62;color:#fff;width:100%;min-height:60px;font-size:19px}.actif{background:#CFE3DF}
+.ligne{display:flex;gap:8px;margin:0 0 8px}.ligne button{flex:1}
+#cadre{position:relative;height:440px;border-radius:8px;overflow:hidden;border:2px solid #17302D;margin-bottom:8px;touch-action:none}
+#c{position:absolute;inset:0;background:#4A5B4A}#v{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:500}
+#t{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:600;background:#fff;border-radius:20px;padding:6px 14px;font-weight:600;font-size:16px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 4px #0005}
+#t.non{background:#E31B23;color:#fff}#outils{position:absolute;right:10px;bottom:26px;z-index:600;display:flex;flex-direction:column;gap:8px}
+#outils button{width:54px;height:54px;padding:0;font-size:26px;border-color:#17302D;color:#17302D;box-shadow:0 1px 4px #0005}
+#m{margin:0 0 8px;font-size:17px;line-height:1.4}#e{color:#9B1C1C;font-size:16px;margin:0 0 8px}[hidden]{display:none!important}
+.coin{width:34px!important;height:34px!important;margin:-17px 0 0 -17px!important;border-radius:50%;background:#E31B23;border:3px solid #fff;color:#fff;font-weight:700;display:grid;place-items:center;font-size:16px;box-shadow:0 1px 4px #0008}
+.leaflet-control-attribution{font-size:10px}
+</style></head><body>
+<div class="ligne"><button id="gps" type="button">📍 Aller où je suis</button></div><p id="e" role="status" hidden></p><p id="m"></p>
+<div id="cadre"><div id="c"></div><svg id="v"><defs><mask id="k"><rect width="100%" height="100%" fill="#fff"/><polygon id="trou" fill="#000"/></mask></defs><rect id="ombre" width="100%" height="100%" fill="#000" fill-opacity=".45" mask="url(#k)"/><polygon id="bord" fill="none" stroke="#E31B23" stroke-width="5"/></svg>
+<div id="t" role="status"></div><div id="outils"><button id="plus" type="button" aria-label="Approcher">＋</button><button id="moins" type="button" aria-label="Éloigner">－</button></div></div>
+<div class="ligne" id="tailles"><button id="petite" type="button">Zone plus petite</button><button id="grande" type="button">Zone plus grande</button></div>
+<div class="ligne" id="formes"><button id="carre" type="button">⬛ Carré</button><button id="bande" type="button">➖ Bande</button><button id="tourne" type="button">↻ Tourner</button></div>
+<div class="ligne" id="corrige" hidden><button id="annule" type="button">↶ Enlever le dernier</button><button id="efface" type="button">🗑 Tout effacer</button></div>
+<button id="ok" class="plein" type="button">✓ Voler ici</button><p style="margin:8px 0 0;text-align:center"><button id="mode" type="button" style="border:0;text-decoration:underline;min-height:44px"></button></p>
+<script src="leaflet.js"></script><script>
+const $=i=>document.getElementById(i),dire=(type,x={})=>parent.postMessage({isStreamlitMessage:true,type:"streamlit:"+type,...x},"*");
+const taille=()=>dire("setFrameHeight",{height:document.body.scrollHeight+4});
+const ESRI="https://services.arcgisonline.com/ArcGIS/rest/services/";
+let carte,photo,tour=null,forme="carre",angle=0,coins=[],mode="cadre",marques=[],trait=null,prec=0;
+const R=6371008,rad=x=>x*Math.PI/180;
+function cadre(){ // les quatre coins du cadre, en pixels
+  const s=carte.getSize(),l=Math.min(s.x,s.y)*.36,a=forme==="carre"?l:Math.min(s.x,s.y)*.42,b=forme==="carre"?l:l*.42,t=rad(angle),c=s.divideBy(2);
+  return [[-a,b],[a,b],[a,-b],[-a,-b]].map(([x,y])=>L.point(c.x+x*Math.cos(t)-y*Math.sin(t),c.y+x*Math.sin(t)+y*Math.cos(t)))}
+const zone=()=>mode==="cadre"?cadre().map(p=>carte.containerPointToLatLng(p)):rangés(coins);
+function rangés(c){ // remet les coins dans l'ordre du tour si le contour se croise
+  if(c.length<4)return c;const g=[c.reduce((s,p)=>s+p.lat,0)/c.length,c.reduce((s,p)=>s+p.lng,0)/c.length];
+  const o=(a,b,d)=>(b.lng-a.lng)*(d.lat-a.lat)-(b.lat-a.lat)*(d.lng-a.lng),n=c.length;let x=false;
+  for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){if((j+1)%n===i)continue;const a=c[i],b=c[i+1],d=c[j],e=c[(j+1)%n];if(o(a,b,d)*o(a,b,e)<0&&o(d,e,a)*o(d,e,b)<0)x=true}
+  return x?[...c].sort((p,q)=>Math.atan2(p.lat-g[0],p.lng-g[1])-Math.atan2(q.lat-g[0],q.lng-g[1])):c}
+function surface(z){const k=Math.cos(rad(z[0].lat));let s=0;z.forEach((p,i)=>{const q=z[(i+1)%z.length];s+=rad(p.lng-z[0].lng)*k*rad(q.lat-z[0].lat)-rad(q.lng-z[0].lng)*k*rad(p.lat-z[0].lat)});return Math.abs(s)/2*R*R/1e4}
+function peindre(){
+  const z=zone(),pts=mode==="cadre"?cadre():[];$("v").style.display=mode==="cadre"?"":"none";
+  const q=pts.map(p=>p.x+","+p.y).join(" ");$("trou").setAttribute("points",q);$("bord").setAttribute("points",q);
+  if(trait)trait.remove(),trait=null;if(mode==="coins"&&coins.length>1)trait=L.polygon(z,{color:"#E31B23",weight:5,fillOpacity:.15,interactive:false}).addTo(carte);
+  const t=$("t");let ok=false,x;
+  if(z.length<3)x=mode==="coins"?`${coins.length} coin${coins.length>1?"s":""} sur 3 au moins`:"";
+  else{const h=surface(z),f=Math.max(1,Math.round(h/.714));
+    if(h>90)x=mode==="cadre"?"Zone trop grande":"Zone trop grande : rapprochez les coins";else if(h<.25)x="Zone trop petite";
+    else{ok=true;x=h<.714*1.5?"1 terrain de foot":`${f} terrains de foot`;if(h>30)x+=" : plusieurs batteries"}}
+  t.textContent=x;t.className=ok||mode==="coins"&&z.length<3?"":"non";$("ok").disabled=!ok;
+  $("carre").className=forme==="carre"?"actif":"";$("bande").className=forme==="bande"?"actif":""}
+let q=null;
+async function nettete(){ // jusqu'à quel zoom la photo satellite existe ici
+  if(carte.getZoom()<15)return;const c=carte.getCenter(),k=c.lat.toFixed(2)+c.lng.toFixed(2);if(k===q)return;q=k;
+  try{const u=ESRI+`World_Imagery/MapServer/4/query?geometry=${c.lng.toFixed(3)},${c.lat.toFixed(3)}&geometryType=esriGeometryPoint&inSR=4326&outFields=MaxMapLevel&returnGeometry=false&f=json`;
+    const n=Math.max(...(await (await fetch(u)).json()).features.map(f=>+f.attributes.MaxMapLevel||17)),z=Math.min(Math.max(n,16),19);
+    if(photo.options.maxNativeZoom!==z){photo.options.maxNativeZoom=z;photo.redraw()}}catch(e){}}
+function changer(m){mode=m;$("formes").hidden=$("tailles").hidden=m!=="cadre";$("outils").hidden=m==="cadre";$("corrige").hidden=m==="cadre";
+  $("m").innerHTML=m==="cadre"?"<b>Glissez la carte</b> pour mettre l'endroit dans le cadre rouge.":"<b>Touchez chaque coin</b> de la zone sur la carte. Un coin mal placé ? Glissez-le.";
+  $("mode").textContent=m==="cadre"?"La zone n'est pas un carré ? Toucher les coins":"Revenir au cadre rouge";marquer();taille()}
+function marquer(){marques.forEach(x=>x.remove());marques=mode==="coins"?coins.map((p,i)=>{const k=L.marker(p,{draggable:true,keyboard:false,icon:L.divIcon({className:"coin",html:i+1})}).addTo(carte);k.on("drag",e=>{coins[i]=e.latlng;peindre()});return k}):[];peindre()}
+function erreur(t){$("e").hidden=!t;$("e").textContent=t||"";taille()}
+$("gps").onclick=()=>{const b=$("gps"),n="📍 Aller où je suis";if(!navigator.geolocation)return erreur("Cet appareil ne donne pas sa position. Écrivez le nom du village.");
+  b.disabled=true;b.textContent="Recherche…";erreur();navigator.geolocation.getCurrentPosition(p=>{b.disabled=false;b.textContent=n;carte.setView([p.coords.latitude,p.coords.longitude],17);if(p.coords.accuracy>200)erreur("Position peu précise. Vérifiez l'endroit sur la carte.")},
+    e=>{b.disabled=false;b.textContent=n;erreur(e.code===1?"Position refusée. Autorisez la localisation, ou écrivez le nom du village.":"Position introuvable. Mettez-vous dehors, ou écrivez le nom du village.")},{enableHighAccuracy:true,timeout:25000,maximumAge:0})};
+$("plus").onclick=$("petite").onclick=()=>carte.zoomIn(carte.getZoom()<13?1.5:.5);$("moins").onclick=$("grande").onclick=()=>carte.zoomOut(.5);
+$("carre").onclick=()=>{forme="carre";peindre()};$("bande").onclick=()=>{forme="bande";peindre()};$("tourne").onclick=()=>{angle=(angle+15)%180;peindre()};
+$("annule").onclick=()=>{coins.pop();marquer()};$("efface").onclick=()=>{coins=[];marquer()};$("mode").onclick=()=>changer(mode==="cadre"?"coins":"cadre");
+$("ok").onclick=()=>{const c=carte.getCenter();$("ok").disabled=true;dire("setComponentValue",{dataType:"json",value:{t:Date.now(),zone:zone().map(p=>[p.lat,p.lng]),vue:{lat:c.lat,lon:c.lng,zoom:carte.getZoom(),forme,angle,mode,coins:coins.map(p=>[p.lat,p.lng])}}})};
+addEventListener("message",e=>{if(e.data.type!=="streamlit:render")return;const a=e.data.args,v=a.vue||{};
+  if(!carte){carte=L.map("c",{zoomControl:false,zoomSnap:.5,zoomDelta:.5,maxZoom:20,minZoom:5,wheelPxPerZoomLevel:120});carte.attributionControl.setPrefix(false);
+    photo=L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:20,maxNativeZoom:17,attribution:"Esri, Vantor, Earthstar Geographics"}).addTo(carte);
+    for(const n of["World_Transportation","World_Boundaries_and_Places"])L.tileLayer(ESRI+"Reference/"+n+"/MapServer/tile/{z}/{y}/{x}",{maxZoom:20,maxNativeZoom:17}).addTo(carte);
+    carte.on("move zoom resize",peindre);carte.on("moveend",nettete);carte.on("click",x=>{if(mode==="coins"&&coins.length<20){coins.push(x.latlng);marquer()}});
+    forme=v.forme||"carre";angle=v.angle||0;coins=(v.coins||[]).map(p=>L.latLng(p))}
+  if(tour!==a.tour){tour=a.tour;carte.setView([v.lat,v.lon],v.zoom);if(a.neuf)coins=[];changer(v.mode||mode);nettete()}
+  $("ok").disabled=false;peindre();taille()});
+addEventListener("resize",()=>{carte&&carte.invalidateSize();taille()});dire("componentReady",{apiVersion:1});taille();
+</script></body></html>
