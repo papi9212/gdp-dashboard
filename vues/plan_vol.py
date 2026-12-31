@@ -44,7 +44,11 @@ if s := S.pop("pv_dossier", None):  # arrivée depuis un dossier
 
 def fond_de_carte(centre, zoom):
     m = folium.Map(location=centre, zoom_start=zoom, max_zoom=20, tiles=None, control_scale=True)
-    folium.TileLayer(satellite.ESRI + "/tile/{z}/{y}/{x}", attr="Source : Esri, Vantor, Earthstar Geographics", max_zoom=20, max_native_zoom=18).add_to(m)
+    try:  # à la campagne, les images s'arrêtent plus tôt : au-delà, la carte serait vide
+        d = satellite._date_nette(round(centre[0], 3), round(centre[1], 3)) if zoom > 10 else None
+    except (requests.RequestException, KeyError, ValueError):
+        d = None
+    folium.TileLayer(satellite.ESRI + "/tile/{z}/{y}/{x}", attr="Source : Esri, Vantor, Earthstar Geographics", max_zoom=20, max_native_zoom=min(max(d["zoom"] if d else 17, 15), 19)).add_to(m)
     return m
 
 
