@@ -13,11 +13,11 @@ def _lire(nom, genre="image/svg+xml"):
     return f"data:{genre};base64," + base64.b64encode((DOSSIER / nom).read_bytes()).decode()
 
 
-def titre(texte, resume, details=None):
+def titre(texte, resume, details=None, nom_details="Fiabilité et limites du modèle"):
     st.title(texte)
     st.markdown(resume)
     if details:
-        with st.expander("Fiabilité et limites du modèle", icon=":material/info:"):
+        with st.expander(nom_details, icon=":material/info:"):
             st.markdown(details)
 
 

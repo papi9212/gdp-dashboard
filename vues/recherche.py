@@ -19,6 +19,10 @@ with st.container(border=True, key="bloc_suivi"):
     a, b = st.columns([4, 1], vertical_alignment="center")
     a.markdown("**Suivre un lieu dans le temps.** Plusieurs dates, une courbe et une carte qui montre quand chaque zone a changé.")
     b.page_link(P["suivi"], label="Commencer", icon=":material/timeline:")
+with st.container(border=True, key="bloc_vol"):
+    a, b = st.columns([4, 1], vertical_alignment="center")
+    a.markdown("**Préparer un vol de drone.** Une extension à activer : dessinez une zone, l'application prépare le plan de vol.")
+    b.page_link(P["extensions_vue"], label="Extensions", icon=":material/extension:")
 
 cases = [*st.columns(3), *st.columns(3)]
 for c, (page, image, nom, texte) in zip(cases, CARTES):

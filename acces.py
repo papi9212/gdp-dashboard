@@ -5,6 +5,7 @@ from contextlib import contextmanager
 import streamlit as st
 
 import donnees as base
+import extensions
 import services
 from decor import titre
 
@@ -54,6 +55,10 @@ def menu(page):
             if section:
                 st.caption(section)
             for p in pages:
+                st.page_link(S.pages[p])
+        if e not in ("citoyen", "connexion"):
+            st.caption("En plus")
+            for p in [*sorted(extensions.actives()), "extensions_vue"]:
                 st.page_link(S.pages[p])
         st.divider()
         if S.get("agent"):

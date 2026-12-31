@@ -5,6 +5,7 @@ import threading
 from pathlib import Path
 
 import streamlit as st
+from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
 
 @st.cache_resource(show_spinner=False)
@@ -54,7 +55,9 @@ P = {n: st.Page(f"vues/{n}.py", title=t, icon=i, default=n == "accueil") for n, 
     ("orpaillage_vue", "Orpaillage", ":material/landscape:"),
     ("bois", "Coupe de bois", ":material/forest:"),
     ("fiabilite", "Fiabilité des outils", ":material/query_stats:"),
-    ("sol", "Occupation du sol (essai)", ":material/science:"))}
+    ("sol", "Occupation du sol (essai)", ":material/science:"),
+    ("extensions_vue", "Extensions", ":material/extension:"),
+    ("plan_vol", "Plan de vol", ":material/flight_takeoff:"))}
 st.session_state.pages = P
 
 import acces  # noqa: E402  (après set_page_config)
@@ -68,7 +71,9 @@ page.run()
 @st.cache_resource(show_spinner=False)
 def _prechauffer():
     """Une fois la première page affichée, charge en arrière-plan les bibliothèques des autres pages."""
-    threading.Thread(target=lambda: [importlib.import_module(n) for n in ("commun", "detection", "dossiers", "video")], daemon=True).start()
+    t = threading.Thread(target=lambda: [importlib.import_module(n) for n in ("commun", "detection", "dossiers", "video")], daemon=True)
+    add_script_run_ctx(t, get_script_run_ctx())  # sans ce lien, Streamlit n'enregistre pas les cartes et elles restent vides
+    t.start()
 
 
 _prechauffer()
