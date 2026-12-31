@@ -1,7 +1,6 @@
 """Calcul d'un plan de vol photo : lignes parallèles, photos, batteries, contrôles et fichiers pour les applications de pilotage."""
 import csv
 import io
-import json
 import re
 import time
 import zipfile
@@ -93,8 +92,8 @@ def _etendue(p, bas, haut):
     return (min(xs), max(xs)) if xs else None
 
 
-def _lignes(p, ecart, pas):
-    """Lignes de vol parallèles à l'axe x, une ligne sur chaque bord, avec une photo de marge à chaque bout."""
+def _lignes(p, ecart, pas, marge=1.5):
+    """Lignes de vol parallèles à l'axe x, une ligne sur chaque bord, avec une marge à chaque bout. Longueur : un nombre entier de photos."""
     bas, haut = p[:, 1].min(), p[:, 1].max()
     n = ceil((haut - bas) / ecart - 1e-9) + 1
     debut = (haut + bas - (n - 1) * ecart) / 2
@@ -102,7 +101,8 @@ def _lignes(p, ecart, pas):
     for i in range(n):
         y = debut + i * ecart
         if e := _etendue(p, max(y - ecart / 2, bas), min(y + ecart / 2, haut)):
-            r.append((e[0] - pas, e[1] + pas, y))
+            long = ceil((e[1] - e[0]) / pas + 2 * marge - 1e-9) * pas
+            r.append(((e[0] + e[1] - long) / 2, (e[0] + e[1] + long) / 2, y))
     return r
 
 
@@ -119,13 +119,15 @@ def calculer(zone, drone, hauteur, avant, cote, depart=None):
     ecart, pas = l_sol * (1 - cote / 100), L_sol * (1 - avant / 100)
     vitesse = min(10.0, floor(pas / intervalle / (1 if intervalle == MINUTERIE else 1.15) * 10) / 10)
     p, retour = _plan(zone)
+    marge = 2 if intervalle == MINUTERIE else 1.5  # avec la minuterie, la première photo ne tombe pas au début de la ligne
 
     def cout(a):
-        l = _lignes(_tourner(p, a), ecart, pas)
+        l = _lignes(_tourner(p, a), ecart, pas, marge)
         return sum(x2 - x1 for x1, x2, _ in l) + 60 * len(l)
 
-    angle = min(range(0, 180, 5), key=cout)
-    lignes = _lignes(_tourner(p, angle), ecart, pas)
+    angle = min(range(0, 180, 4), key=cout)
+    angle = min(range(angle - 3, angle + 4), key=cout)
+    lignes = _lignes(_tourner(p, angle), ecart, pas, marge)
     geo = lambda x, y: retour(_tourner(np.array([[x, y]]), -angle)[0])
     segs = [(geo(x1, y), geo(x2, y)) for x1, x2, y in lignes]
     if depart is None:  # coin ou milieu d'un côté : l'endroit d'où le drone s'éloigne le moins
@@ -262,36 +264,40 @@ def kml_trajet(plan, nom):
     return _kml(nom, c + f"<Placemark><name>Départ</name><Point><coordinates>{lo:.7f},{la:.7f},0</coordinates></Point></Placemark>")
 
 
-LISEZMOI = """PLAN DE VOL : QUEL FICHIER OUVRIR ?
-
-1. DJI Pilot 2 (Mavic 3 Enterprise, Matrice 300)
-   Importez zone.kml comme zone de cartographie. L'application recalcule ses propres lignes :
-   recopiez la hauteur et les recouvrements ci-dessous.
-
-2. Litchi (Phantom 4 Pro)
-   Importez litchi_vol_1.csv dans Litchi Hub (flylitchi.com/hub).
-   Réglez ensuite vous-même : Heading Mode = Custom, Path Mode = Straight Lines, Finish Action = RTH.
-
-3. Mission Planner ou QGroundControl (drones Pixhawk)
-   Ouvrez pixhawk_vol_1.waypoints.
-
-4. Google Earth
-   Ouvrez trajet.kml pour voir les lignes en 3D.
-
-5. DJI Fly (Mini 4 Pro, Mini 5 Pro, Air 3, Mavic 3) : dji_fly_vol_1.kmz
-   DJI Fly n'a pas de bouton d'import. Il faut remplacer un trajet déjà créé.
-   a. Dans DJI Fly, créez un petit trajet de 2 points, enregistrez-le, puis fermez DJI Fly.
-   b. Reliez la radiocommande (RC 2) ou le téléphone à l'ordinateur par USB, en mode transfert de fichiers.
-   c. Ouvrez Android/data/dji.go.v5/files/waypoint/ puis le dossier le plus récent.
-      Sur iPhone : application Fichiers > DJI Fly > waypoint ou wayline_mission.
-   d. Copiez d'abord le fichier .kmz qui s'y trouve sur votre ordinateur : c'est votre sauvegarde.
-   e. Donnez exactement son nom à dji_fly_vol_1.kmz et mettez-le à sa place.
-   f. Rouvrez DJI Fly. L'ancienne image du trajet peut rester affichée, c'est normal.
-      Vérifiez chaque point, la hauteur, la vitesse et la fin (retour au départ).
-   g. AVANT de lancer le trajet : mode Photo, format 4:3, 12 MP, photo minutée toutes les {minuterie} s, puis lancez la minuterie.
-      Le fichier ne déclenche pas les photos lui-même. Ne changez pas la vitesse : elle règle le recouvrement.
-   h. Un trajet par batterie : refaites ces étapes pour chaque fichier.
-   Cette méthode n'est pas officielle. Une mise à jour de DJI Fly peut la bloquer.
+# un seul mode d'emploi par application : le pilote ne voit que ce qui concerne son drone
+MODES = {
+    "pilot2": """DJI PILOT 2
+1. Copiez zone.kml sur la carte SD de la radiocommande.
+2. Dans DJI Pilot 2, importez-le comme zone de cartographie.
+3. Recopiez la hauteur et les recouvrements ci-dessous : DJI Pilot 2 trace ses propres lignes.
+""",
+    "litchi": """LITCHI
+1. Importez litchi_vol_1.csv dans Litchi Hub (flylitchi.com/hub).
+2. Réglez vous-même : Heading Mode = Custom, Path Mode = Straight Lines, Finish Action = RTH.
+3. Il y a un fichier par batterie.
+""",
+    "fly": f"""DJI FLY
+DJI Fly n'a pas de bouton d'import. Il faut remplacer un trajet déjà créé.
+1. Dans DJI Fly, créez un petit trajet de 2 points, enregistrez-le, puis fermez DJI Fly.
+2. Reliez la radiocommande (RC 2) ou le téléphone à l'ordinateur par USB, en mode transfert de fichiers.
+3. Ouvrez Android/data/dji.go.v5/files/waypoint/ puis le dossier le plus récent.
+   Sur iPhone : application Fichiers > DJI Fly > waypoint ou wayline_mission.
+4. Copiez d'abord le fichier .kmz qui s'y trouve sur votre ordinateur : c'est votre sauvegarde.
+5. Donnez exactement son nom à dji_fly_vol_1.kmz et mettez-le à sa place.
+6. Rouvrez DJI Fly. L'ancienne image du trajet peut rester affichée, c'est normal.
+   Vérifiez chaque point, la hauteur, la vitesse et la fin (retour au départ).
+7. AVANT de lancer le trajet : mode Photo, format 4:3, 12 MP, photo minutée toutes les {MINUTERIE} s, puis lancez la minuterie.
+   Le fichier ne déclenche pas les photos lui-même. Ne changez pas la vitesse : elle règle le recouvrement.
+8. Un trajet par batterie : refaites ces étapes pour chaque fichier.
+Cette méthode n'est pas officielle. Une mise à jour de DJI Fly peut la bloquer.
+""",
+    "pixhawk": """MISSION PLANNER OU QGROUNDCONTROL
+1. Ouvrez pixhawk_vol_1.waypoints. Il y a un fichier par batterie.
+2. Vérifiez que l'appareil photo est bien déclenché par le pilote automatique.
+Autre application : essayez zone.kml, puis recopiez les réglages ci-dessous.
+"""}
+SUITE = """
+Pour voir les lignes en 3D : ouvrez trajet.kml dans Google Earth.
 
 RÉGLAGES
 {reglages}
@@ -304,16 +310,22 @@ Ces fichiers viennent d'un prototype de recherche : ils n'ont pas encore été e
 """
 
 
-def archive(plan, nom, reglages, fly=False, codes=None):
-    f = io.BytesIO()
+def application(drone):
+    return "fly" if drone in DJI_FLY else "litchi" if drone == "Phantom 4 Pro" else "pilot2" if drone in DRONES else "pixhawk"
+
+
+def archive(plan, nom, reglages, drone, codes=None):
+    """ZIP avec seulement les fichiers utiles à ce drone."""
+    app, f = application(drone), io.BytesIO()
     with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("LISEZMOI.txt", LISEZMOI.format(minuterie=MINUTERIE, reglages="\n".join(f"{a} : {b}" for a, b in reglages)))
+        z.writestr("LISEZMOI.txt", MODES[app] + SUITE.format(reglages="\n".join(f"{a} : {b}" for a, b in reglages)))
         z.writestr("zone.kml", kml_zone(plan, nom))
         z.writestr("trajet.kml", kml_trajet(plan, nom))
-        z.writestr("zone.geojson", json.dumps({"type": "Feature", "properties": {"nom": nom}, "geometry": {"type": "Polygon", "coordinates": [[[lo, la] for la, lo in [*plan["zone"], plan["zone"][0]]]]}}, ensure_ascii=False))
         for i, v in enumerate(plan["vols"], 1):
-            if fly:
+            if app == "fly":
                 z.writestr(f"dji_fly_vol_{i}.kmz", dji_fly(v, plan, codes))
-            z.writestr(f"litchi_vol_{i}.csv", litchi(v, plan))
-            z.writestr(f"pixhawk_vol_{i}.waypoints", ardupilot(v, plan))
+            elif app == "litchi":
+                z.writestr(f"litchi_vol_{i}.csv", litchi(v, plan))
+            elif app == "pixhawk":
+                z.writestr(f"pixhawk_vol_{i}.waypoints", ardupilot(v, plan))
     return f.getvalue()

@@ -19,7 +19,7 @@ from territoire import region
 S = st.session_state
 COULEURS = ("#FFEB3B", "#4FC3F7", "#FF8A65", "#AED581", "#CE93D8", "#FFFFFF")
 RAPPEL = ("Demandez l'autorisation de l'ANACIM avant tout vol, et celle du ministère de l'Intérieur pour un drone avec caméra. Le vol de loisir est interdit au Sénégal. "
-          "Volez de jour, à 100 m de hauteur au plus, sans perdre le drone de vue, et jamais au-dessus d'un public. "
+          "Volez de jour, à 100 m de hauteur au plus, sans perdre le drone de vue, et jamais au-dessus d'un public. Un quartier très construit demande une autorisation spéciale. "
           "Vérifiez aussi les interdictions temporaires, le vent, la pluie, les lignes électriques et les antennes : l'application ne les connaît pas. "
           "Ce plan vient d'un prototype de recherche, pas encore essayé sur un vrai drone. Le pilote reste seul responsable.")
 titre("Plan de vol automatique", "Dessinez la zone à photographier. L'application prépare les lignes de vol, compte les photos et les batteries, et donne les fichiers pour votre drone.",
@@ -140,7 +140,9 @@ if not .2 <= ha <= 400:
 st.subheader("2. Le vol", anchor=False)
 a, b = st.columns(2)
 but = a.selectbox("Que voulez-vous observer ?", list(vol.BUTS), key="pv_but")
-nom_drone = b.selectbox("Votre drone", [*vol.DRONES, "Autre drone"])
+liste = [*vol.DRONES, "Autre drone"]
+nom_drone = b.selectbox("Votre drone", liste, index=liste.index(S.get("pv_drone", liste[0])))
+S.pv_drone = nom_drone  # gardé si l'on change de page
 drone = vol.DRONES.get(nom_drone)
 if not drone:
     a, b, d, e, f = st.columns(5)
@@ -215,7 +217,7 @@ reglages = [("Drone et but", f"{nom_drone.split(' et ')[0]}, {but.split(' et ')[
 with st.expander("Tous les réglages"):
     st.table([{"Réglage": a, "Valeur": b} for a, b in reglages], hide_index=True)
 st.subheader("4. Emporter le plan", anchor=False)
-fly, codes = nom_drone in vol.DJI_FLY, None
+fly, codes = vol.application(nom_drone) == "fly", None
 if fly:
     st.info(f"**Ce drone se pilote avec DJI Fly.** Le ZIP contient un fichier KMZ par batterie. DJI Fly n'a pas de bouton d'import : le mode d'emploi explique comment remplacer un trajet déjà créé. "
             f"Avant de lancer le trajet, démarrez la **photo minutée toutes les {vol.MINUTERIE} secondes** : le fichier ne déclenche pas les photos.", icon=":material/timer:")
@@ -226,10 +228,16 @@ if fly:
                 st.success("Codes de votre drone repris.")
             else:
                 st.error("Ce fichier ne vient pas de DJI Fly.")
+if plan["trop_long"]:
+    st.error("Les fichiers ne sont pas proposés : une batterie ne suffirait pas pour finir une ligne.")
+    st.stop()
+if stops and not st.checkbox("J'ai lu les points à régler ci-dessus, et j'ai obtenu les accords nécessaires."):
+    st.caption("Cochez cette case pour obtenir les fichiers.")
+    st.stop()
 a, b = st.columns(2)
 with a:
     nom = S.get("pv_nom") or "Zone à photographier"
-    st.download_button("Fichiers pour le drone (ZIP)", vol.archive(plan, nom, [*reglages, ("Établi le", f"{date.today():%d/%m/%Y}")], fly, codes), "plan_de_vol.zip", "application/zip",
+    st.download_button("Fichiers pour le drone (ZIP)", vol.archive(plan, nom, [*reglages, ("Établi le", f"{date.today():%d/%m/%Y}")], nom_drone, codes), "plan_de_vol.zip", "application/zip",
                        type="primary", icon=":material/flight_takeoff:", on_click="ignore", width="stretch")
 with b:
     rapport("plan_de_vol.pdf", "Plan de vol", [(dessin(plan), "Rouge : la zone. Une couleur par batterie. Point blanc : le départ. Fond : Esri.")], reglages, RAPPEL, "pv_pdf",
