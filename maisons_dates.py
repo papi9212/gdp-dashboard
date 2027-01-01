@@ -71,8 +71,8 @@ def _redevenu_terrain(o, i2, p2, c1, c2, sol):
     m = np.zeros(p2.shape, "uint8")
     cv2.drawContours(m, o["contour"], -1, 1, -1)
     m = m > 0
-    avant, apres = c1[m].mean() / sol, c2[m].mean() / sol
-    return apres < 2 and avant > 2.3 and avant > 2.3 * apres and i2[m].mean(1).std() < 17 and np.percentile(p2[m], 95) < .3
+    avant, apres = np.median(c1[m]) / sol, np.median(c2[m]) / sol
+    return apres < 1.8 and avant > max(2.3, 2.3 * apres) and np.subtract(*np.percentile(i2[m].mean(1), [75, 25])) < 28 and p2[m].mean() < .2
 
 
 @st.cache_data(max_entries=4, show_spinner=False)
