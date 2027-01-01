@@ -148,6 +148,14 @@ def _poser(image, masques, cote=1000):
     return v, k
 
 
+def _vrais_toits(bati, px):
+    """Enlève les lignes fines (murets, chemins, bords de champs) et les taches trop petites pour être des maisons."""
+    t = max(3, round(5 / px)) | 1
+    b = cv2.morphologyEx(bati.astype("uint8"), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (t, t)))
+    q, num, s, _ = cv2.connectedComponentsWithStats(b, connectivity=4)
+    return (s[:, cv2.CC_STAT_AREA] * px ** 2 >= 40)[num] & (num > 0)
+
+
 def _maisons(n, l):
     """Surface de toits à moins de 15 m de chaque zone, puis total par état. Renvoie aussi la photo."""
     if n["zone"]:
@@ -162,6 +170,7 @@ def _maisons(n, l):
         px = n["zone"][2] / photo.shape[1]
     else:
         photo, bati, px = n["i1"], n["bati"], n["mpx"]
+    bati = _vrais_toits(bati, px)
     h, w = bati.shape
     grand = lambda m: cv2.resize(m.astype("uint8"), (w, h), interpolation=cv2.INTER_NEAREST)
     total, v = {}, photo.copy()
@@ -240,6 +249,7 @@ def _neuves(n):
             with st.spinner("Comparaison de deux photos précises…"):
                 lat, lon, m = n["zone"]
                 d = archives.dates(lat, lon)
+                d = [x for x in d[:-1] if x[0][-4:] >= "2016"][:1] + d[-1:] if d[:-1] and d[-2][0][-4:] >= "2016" else d  # les photos plus anciennes sont trop floues
                 i1, i2 = (archives.image(d[k][1], lat, lon, m)[0] for k in (0, -1)) if len(d) > 1 else (None, None)
                 if i1 is None or i2 is None:
                     st.warning("Il n'y a pas deux photos précises de cet endroit.")
@@ -262,6 +272,7 @@ def _neuves(n):
     g = S.ed_neuves
     st.subheader("Maisons nouvelles près de l'eau", anchor=False)
     st.write(f"**{g['n']}** sur {g['total']} constructions nouvelles ({g['d'][0]} → {g['d'][1]}) sont à moins de {PRES} m d'un endroit vu en eau.")
+    st.caption("L'outil manque des maisons, surtout hors de Dakar où la photo est moins fine. Zéro ne veut donc pas dire qu'on n'a rien construit.")
     st.image(g["v"], "Rouge : maison nouvelle ou terminée près de l'eau. Bleu : endroit vu en eau.", width="stretch")
 
 
@@ -342,7 +353,7 @@ def page():
         _quartier()
     else:
         _mes_images()
-    if not S.get("ed_zone") and st.button("Essayer avec Bakel : la crue d'octobre 2024", icon=":material/play_arrow:", type="secondary" if agent else "primary", key="ed_essai"):
+    if not S.get("ed_zone") and st.button("Essayer avec Bakel : la crue de 2024", icon=":material/play_arrow:", type="secondary" if agent else "primary", key="ed_essai"):
         la, lo, m, lieu, a, b = EXEMPLE
         try:
             m = _satellite(la, lo, m, a, b, lieu)
