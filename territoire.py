@@ -10,9 +10,9 @@ NATURES = {"Puits ou trous": (":material/trip_origin:", _MINES), "Dragues ou mac
            "Arbres coupés": (":material/forest:", _BOIS), "Feu de brousse": (":material/local_fire_department:", _BOIS), "Inondation": (":material/flood:", "Service inondation, cadastre"), "Avancée de la mer": (":material/waves:", "Service inondation, cadastre"), "Autre": (":material/more_horiz:", "À déterminer")}
 _ANCIENNES = {"Machines ou matériel": _MINES, "Pollution de l'eau": _ENV}
 ORPAILLAGE = ("Puits ou trous", "Dragues ou machines", "Autre")
-TOUCHES = {"Eau de boisson": ":material/water_full:", "Jardins ou champs": ":material/potted_plant:", "Bétail": ":material/pets:", "Pêche": ":material/phishing:",
+TOUCHES = {"Eau potable": ":material/water_full:", "Jardins ou champs": ":material/potted_plant:", "Bétail": ":material/pets:", "Pêche": ":material/phishing:",
            "École ou poste de santé": ":material/local_hospital:", "Personnes en danger": ":material/emergency:"}
-_GRAVES = ("Personnes en danger", "Eau de boisson", "École ou poste de santé")
+_GRAVES = ("Personnes en danger", "Eau potable", "École ou poste de santé")
 
 
 def service(nature):

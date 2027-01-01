@@ -51,7 +51,7 @@ def _cas_fictifs():
     b = services.equipes("Puits ou trous")
     for i, (la, lo, n, t, score, image, touches) in enumerate((
             (12.62, -12.05, "Puits ou trous", "Plusieurs trous récents.", .62, "orpaillage", ["Jardins ou champs"]),
-            (12.71, -11.62, "Eau trouble ou poissons morts", "Eau trouble en aval.", .41, "orpaillage", ["Eau de boisson", "Pêche"]),
+            (12.71, -11.62, "Eau trouble ou poissons morts", "Eau trouble en aval.", .41, "orpaillage", ["Eau potable", "Pêche"]),
             (13.35, -12.72, "Dragues ou machines", "Bruit de moteur la nuit.", .55, "orpaillage", []),
             (12.98, -14.62, "Arbres coupés", "Plusieurs grands arbres abattus.", 0, "bois", []),
             (14.78, -17.31, "Inondation", "Rue sous l'eau après la pluie.", 0, "inondation", ["Personnes en danger"]),

@@ -112,7 +112,7 @@ def liste():
     """Tous les signalements, sans les photos, du plus récent au plus ancien."""
     cols = [x for x in SIG.c if x.name not in ("photo", "photo_annotee")]
     with moteur().connect() as c:
-        return [dict(l._mapping) | {"indices": json.loads(l.indices or "[]"), "touches": json.loads(l.touches or "[]")} for l in c.execute(sa.select(*cols).order_by(SIG.c.recu.desc()))]
+        return [dict(l._mapping) | {"indices": json.loads(l.indices or "[]"), "touches": ["Eau potable" if t == "Eau de boisson" else t for t in json.loads(l.touches or "[]")]} for l in c.execute(sa.select(*cols).order_by(SIG.c.recu.desc()))]
 
 
 def photos(code):
