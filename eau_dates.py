@@ -148,12 +148,24 @@ def _poser(image, masques, cote=1000):
     return v, k
 
 
+def _bande(points, px):
+    """Forme longue et étroite : mur, chemin ou bord de champ, pas une maison."""
+    a, b = sorted(c * px for c in cv2.minAreaRect(points)[1])
+    return b > 3 * max(a, .1) and a < 10
+
+
 def _vrais_toits(bati, px):
     """Enlève les lignes fines (murets, chemins, bords de champs) et les taches trop petites pour être des maisons."""
     t = max(3, round(5 / px)) | 1
     b = cv2.morphologyEx(bati.astype("uint8"), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (t, t)))
     q, num, s, _ = cv2.connectedComponentsWithStats(b, connectivity=4)
-    return (s[:, cv2.CC_STAT_AREA] * px ** 2 >= 40)[num] & (num > 0)
+    garde = s[:, cv2.CC_STAT_AREA] * px ** 2 >= 40
+    garde[0] = False
+    for i in np.flatnonzero(garde):
+        x, y, w, h = s[i, :4]
+        if max(w, h) * px > 12 and s[i, cv2.CC_STAT_AREA] * px ** 2 < 800:
+            garde[i] = not _bande(cv2.findNonZero((num[y:y + h, x:x + w] == i).astype("uint8")), px)
+    return garde[num]
 
 
 def _maisons(n, l):
@@ -254,7 +266,7 @@ def _neuves(n):
                 if i1 is None or i2 is None:
                     st.warning("Il n'y a pas deux photos précises de cet endroit.")
                     return
-                l = [o for o in maisons_dates.comparer(i1, i2, m / i2.shape[1])[0] if o["type"] == "Nouvelle"]
+                l = [o for o in maisons_dates.comparer(i1, i2, m / i2.shape[1])[0] if o["type"] == "Nouvelle" and not _bande(np.concatenate(o["contour"]), m / i2.shape[1])]
         except ERREURS:
             st.warning("Les photos ne répondent pas. Réessayez dans quelques minutes.")
             return
