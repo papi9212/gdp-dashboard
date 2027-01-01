@@ -3,6 +3,6 @@ import gestion_comptes
 from commun import titre
 
 acces.exiger("admin")
-titre("Activité", "Connexions et actions sur les comptes.")
+titre("Activité", "Qui a fait quoi, et quand.")
 with acces.base_ouverte():
     gestion_comptes.activite()

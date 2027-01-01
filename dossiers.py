@@ -1,6 +1,7 @@
 """Carte des sites et dossier d'un site, selon l'accès."""
 import io
 import math
+import time
 
 import folium
 import streamlit as st
@@ -286,6 +287,10 @@ def _dossier(x, moi, pilote, tous):
     if ph is None:
         st.warning("Ce dossier vient d'être supprimé.")
         return
+    vus = S.setdefault("traces_vues", {})  # une trace par ouverture, pas à chaque clic dans la page
+    if vus.get("dernier") != (moi["id"], code) or time.time() - vus["t"] > 1800:
+        base.consulter(code, moi["id"])
+        vus.update(dernier=(moi["id"], code), t=time.time())
     ailleurs = not pilote and x["brigade"] != moi["brigade"]  # visible, mais pas encore ou pas à cette équipe
     clos = ailleurs or (x["statut"] == "Traité" and not pilote)
     st.subheader(f"{x['nature']}, {x['region'].replace(' ?', '').lower() if x['region'].startswith('Hors') else x['region']}", anchor=False)
@@ -425,7 +430,7 @@ def _dossier(x, moi, pilote, tous):
                 + [(f"Intervention du {_quand(i['quand'])}, par {i['auteur']}", i["texte"]) for i in inter])
         if moi["role"] == "admin":
             with st.popover("Supprimer ce dossier", icon=":material/delete:", width="stretch"):
-                st.write("Les photos, la position, les rapports et l'historique seront effacés définitivement.")
+                st.write("Les photos, la position, les rapports et l'historique seront effacés définitivement. Il restera seulement le code du dossier, les comptes qui l'ont ouvert ou modifié et les dates.")
                 if st.button("Effacer définitivement", key="sup" + code):
                     base.supprimer(code, moi["id"])
                     alertes.oublier(code)

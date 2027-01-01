@@ -95,6 +95,18 @@ def gerer(moi):
 
 
 def activite():
-    l = base.acces()
-    st.caption("Les 100 dernières connexions et actions sur les comptes.")
-    st.dataframe([{"Date (heure de Dakar)": x["quand"].strftime("%d/%m/%Y %H:%M"), "Compte": x["agent"], "Action": x["action"]} for x in l], hide_index=True)
+    a, b = st.tabs(["Dossiers", "Comptes"])
+    with a:
+        st.caption("Qui a ouvert ou modifié quel dossier. Ces lignes restent même si le dossier est supprimé, et personne ne peut les effacer depuis l'application.")
+        x, y = st.columns(2)
+        code = x.text_input("Code du dossier", max_chars=12, placeholder="Tous")
+        agent = y.selectbox("Compte", [None, base.ADMIN, *(z["id"] for z in base.agents())], format_func=lambda v: v or "Tous")
+        if l := base.traces(code, agent):
+            st.dataframe([{"Date (heure de Dakar)": z["quand"].strftime("%d/%m/%Y %H:%M"), "Compte": z["agent"], "Dossier": z["code"], "Action": z["action"]} for z in l], hide_index=True)
+            if len(l) == 300:
+                st.caption("Les 300 dernières lignes seulement. Cherchez un dossier ou un compte pour voir plus loin.")
+        else:
+            st.write("Aucune ligne." if code or agent else "Aucun dossier ouvert pour l'instant.")
+    with b:
+        st.caption("Les 100 dernières connexions et actions sur les comptes.")
+        st.dataframe([{"Date (heure de Dakar)": z["quand"].strftime("%d/%m/%Y %H:%M"), "Compte": z["agent"], "Action": z["action"]} for z in base.acces()], hide_index=True)

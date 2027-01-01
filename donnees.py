@@ -48,6 +48,10 @@ RAPPORTS = sa.Table(
 ACCES = sa.Table(
     "acces", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("quand", sa.DateTime, nullable=False),
     sa.Column("agent", sa.String(40), nullable=False), sa.Column("action", sa.String(200), nullable=False))
+# Qui a ouvert ou modifié quel dossier. Jamais effacé par l'application, et sans photo, position ni texte libre.
+TRACES = sa.Table(
+    "traces_dossiers", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("quand", sa.DateTime, nullable=False),
+    sa.Column("agent", sa.String(40), nullable=False, index=True), sa.Column("code", sa.String(12), nullable=False, index=True), sa.Column("action", sa.String(120), nullable=False))
 
 
 def secret(nom):
@@ -67,7 +71,7 @@ def destinataire():
 
 
 @st.cache_resource(show_spinner=False)
-def _moteur(url):
+def _moteur(url, tables):  # « tables » : une table ajoutée au code est créée sans attendre un redémarrage
     if url:
         url = url.replace("postgres://", "postgresql://", 1).replace("postgresql://", "postgresql+psycopg://", 1)
         m = sa.create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2, pool_recycle=240,
@@ -83,7 +87,7 @@ def _moteur(url):
 
 
 def moteur():
-    return _moteur(secret("DATABASE_URL"))
+    return _moteur(secret("DATABASE_URL"), tuple(sorted(_meta.tables)))
 
 
 def _maintenant():
@@ -141,14 +145,35 @@ def bilan():
         return [tuple(l) for l in c.execute(sa.select(SIG.c.nature, SIG.c.statut, SIG.c.fictif, sa.func.count()).group_by(SIG.c.nature, SIG.c.statut, SIG.c.fictif))]
 
 
-def _noter(c, code, statut, note, auteur):
+def _noter(c, code, statut, note, auteur, action=None):
     c.execute(JOURNAL.insert().values(code=code, quand=_maintenant(), statut=statut, note=(note or "")[:1000], auteur=auteur))
+    _trace(c, code, action or note, auteur)
+
+
+def _trace(c, code, action, agent):
+    c.execute(TRACES.insert().values(quand=_maintenant(), agent=agent, code=code, action=(action or "")[:120]))
+
+
+def consulter(code, agent, action="Dossier ouvert"):
+    with moteur().begin() as c:
+        _trace(c, code, action, agent)
+
+
+def traces(code="", agent=None, n=300):
+    """Dernières traces, du plus récent au plus ancien."""
+    q = sa.select(TRACES).order_by(TRACES.c.id.desc()).limit(n)
+    if code:
+        q = q.where(TRACES.c.code == code.strip().upper())
+    if agent:
+        q = q.where(TRACES.c.agent == agent)
+    with moteur().connect() as c:
+        return [dict(l._mapping) for l in c.execute(q)]
 
 
 def changer(code, statut, note, auteur):
     with moteur().begin() as c:
         c.execute(SIG.update().where(SIG.c.code == code).values(statut=statut))
-        _noter(c, code, statut, note, auteur)
+        _noter(c, code, statut, note, auteur, f"Statut changé : {statut}")
 
 
 def confier(code, brigade, auteur):
@@ -195,6 +220,7 @@ def supprimer(code, auteur):
         for t in (JOURNAL, PHOTOS, INTER, RAPPORTS, SIG):
             c.execute(t.delete().where(t.c.code == code))
         c.execute(ACCES.insert().values(quand=_maintenant(), agent=auteur, action=f"Dossier {code} supprimé"))
+        _trace(c, code, "Dossier supprimé", auteur)
 
 
 # ---------- Comptes ----------

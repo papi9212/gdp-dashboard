@@ -26,12 +26,12 @@ else:
     zone.caption("Ces nombres comptent des signalements, pas des sites : plus de messages peut vouloir dire plus d'habitants informés, pas plus de dégâts. Un même site peut être signalé plusieurs fois.")
 st.info(f"**Pour une vraie alerte :** {SECOURS} Cette application ne prévient pas les secours.", icon=":material/call:")
 st.subheader("Vos droits, en bref", anchor=False)
-st.markdown("- Votre nom et votre numéro ne sont **jamais demandés**.\n- La photo est nettoyée et la vidéo est sans son.\n- Seuls le ministère et le service concerné voient votre signalement.\n- L'anonymat total n'est **jamais garanti** : l'application est hébergée hors du Sénégal.")
+st.markdown("- Votre nom et votre numéro ne sont **jamais demandés**.\n- La photo est nettoyée et la vidéo est sans son.\n- Seuls le ministère, le service concerné et l'administrateur de l'application voient votre signalement, et chaque ouverture est notée.\n- L'anonymat total n'est **jamais garanti** : l'application est hébergée hors du Sénégal.")
 with st.expander("Vos données, en détail", icon=":material/shield:"):
     st.markdown("- **Enregistré :** la photo nettoyée, la vidéo sans le son si vous en joignez une, la position du site, ce que vous avez choisi et écrit. Pour repérer les fausses alertes : si la photo a été prise dans l'application, son âge en jours et l'écart entre sa position et le point choisi.\n"
                 "- **Jamais demandé :** votre nom, votre numéro, votre adresse.\n"
-                "- **Qui peut voir :** le ministère voit tout. Chaque service voit seulement ses sujets : les agents de sécurité l'orpaillage, les Eaux et Forêts la forêt, le cadastre et le service inondation les inondations et la mer.\n"
-                "- **Effacement :** l'administrateur peut effacer un dossier. " + ("" if base.permanente() else "Dans cette démonstration, tout disparaît quand l'application redémarre.") + "\n"
+                "- **Qui peut voir :** le ministère et l'administrateur voient tout. Chaque service voit seulement ses sujets : les agents de sécurité l'orpaillage, les Eaux et Forêts la forêt, le cadastre et le service inondation les inondations et la mer.\n"
+                "- **Effacement :** l'administrateur peut effacer un dossier. Il reste alors son code, les comptes qui l'ont ouvert ou modifié et les dates, sans photo ni position. " + ("" if base.permanente() else "Dans cette démonstration, tout disparaît quand l'application redémarre.") + "\n"
                 "- **Limite :** votre opérateur et l'hébergeur peuvent garder des traces techniques de votre connexion.")
 with st.expander("Cadre légal au Sénégal", icon=":material/gavel:"):
     st.markdown("- **Données personnelles :** la loi 2008-12 encadre ces traitements. Avant une ouverture réelle, il faut les formalités auprès de la Commission de protection "
