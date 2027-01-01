@@ -76,8 +76,9 @@ def _redevenu_terrain(o, i2, p2, c1, c2, sol):
 
 
 @st.cache_data(max_entries=4, show_spinner=False)
-def comparer(i1, i2, metre_pixel):
-    """Liste des changements, du plus grand au plus petit. metre_pixel : taille d'un pixel au sol."""
+def comparer(i1, i2, metre_pixel, regles=2):
+    """Liste des changements, du plus grand au plus petit. metre_pixel : taille d'un pixel au sol.
+    regles : à augmenter quand les règles ci-dessus changent, pour ne pas garder un ancien résultat en mémoire."""
     k = metre_pixel / .58  # l'outil a été réglé sur des images à 58 cm par pixel
     if not .85 < k < 1.2:
         h, w = i1.shape[:2]
