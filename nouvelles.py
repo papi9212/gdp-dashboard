@@ -253,6 +253,8 @@ def _resultat():
         st.write(f"Part bâtie vue par le modèle : {p1 * 100:.0f} % à la première date, {p2 * 100:.0f} % à la deuxième. Ce chiffre varie aussi avec la lumière : comptez plutôt les maisons.")
         if n["lieu"] or S.get("nm_zone"):
             st.caption(f"Images : {archives.SOURCE}.")
+            if archives.niveau(*EXEMPLE[:2] if n["lieu"] == "Tivaouane Peulh" and not S.get("nm_zone") else S.nm_zone[:2]) < archives.FIN:
+                st.caption("Ici, la photo est deux fois moins fine qu'autour de Dakar : l'outil manque plus de maisons.")
 
 
 def page():

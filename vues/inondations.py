@@ -1,6 +1,7 @@
 import numpy as np
 import streamlit as st
 
+import eau_dates
 import orthophoto_calcul
 from PIL import Image, ImageDraw
 from scipy import ndimage
@@ -15,7 +16,7 @@ LIMITES = ("Outil non fiable à Dakar pour l'instant. Le modèle confond parfois
            "Une personne doit vérifier chaque zone avant toute décision.")
 S = st.session_state
 
-titre("Inondations", "Ajoutez une photo aérienne prise pendant l'inondation. L'outil colorie l'eau et, vue d'en haut, les maisons touchées.",
+titre("Inondations", "Ajoutez une photo aérienne prise pendant l'inondation. L'outil colorie l'eau et, vue d'en haut, les maisons touchées. Il montre aussi où l'eau est venue ou partie avec le temps.",
       "- Modèle U-Net (ResNet34) : le modèle « Avancée de la mer » de la thèse, réentraîné sur des photos d'inondations et sur une partie de Yeumbeul. Une version pour les vues d'en haut, une pour les photos inclinées.\n"
       "- Sur 66 photos jamais vues (plusieurs pays) : IoU de 0,72 (marge à 95 % : 0,67 à 0,76). Une photo sur cinq est mal analysée. La version pour les vues d'en haut obtient 0,70 sur 59 photos de la même source. Le modèle « mer » d'origine n'obtenait que 0,12.\n"
       "- À Yeumbeul, sur la partie gardée pour le test, en vue d'en haut : 55 % de l'eau annoncée est vraie, et 61 % de l'eau libre est trouvée. Une seule image, et l'eau sous les plantes est manquée.\n"
@@ -23,6 +24,11 @@ titre("Inondations", "Ajoutez une photo aérienne prise pendant l'inondation. L'
       "- **Vues très rapprochées** (quelques toits seulement) : résultats faux. Utilisez une image qui montre au moins un pâté de maisons.\n"
       "- Les maisons viennent du modèle « Maisons » de la thèse, qui se trompe aussi.\n"
       f"- {LIMITES}")
+mode = st.segmented_control("Que voulez-vous faire ?", ["Voir l'eau sur une image", "Changements dans le temps"], default="Voir l'eau sur une image", key="ino_mode", label_visibility="collapsed",
+                            width="stretch") or "Voir l'eau sur une image"
+if mode == "Changements dans le temps":
+    eau_dates.page()
+    st.stop()
 a, b = st.columns(2)
 f1 = a.file_uploader("Image pendant l'inondation", FORMATS, key="ino_f1")
 f1 = f1 or orthophoto_calcul.recue("inondations")

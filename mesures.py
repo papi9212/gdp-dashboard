@@ -27,6 +27,8 @@ FIABILITE = [
      "À retenir": "Un toit repeint ou une rue dégagée trompe l'outil."},
     {"Outil": "Maisons enlevées, redevenues terrain", "Testé sur": "Tivaouane Peulh avec les dates inversées : 381 maisons absentes de l'image ancienne", "Résultat": "Environ 6 sur 10 retrouvées", "Marge (95 %)": "Non calculée",
      "À retenir": "Réglé sur ces mêmes images. Dans le vrai sens, 7 cas signalés dans 4 quartiers : 5 plausibles à l'œil, 1 douteux, 1 faux (un camion). Murs restés debout et terrains envahis de buissons sont souvent manqués."},
+    {"Outil": "Inondations dans le temps (satellite)", "Testé sur": "8 lieux du Sénégal, 2017 à 2026, à l'œil seulement", "Résultat": "Fleuve, lagune et bassins bien suivis ; pas d'eau inventée à Kaolack", "Marge (95 %)": "Non calculée",
+     "À retenir": "La crue d'octobre 2024 ressort à Bakel et à Matam. Rien n'a été vérifié au sol. L'eau de moins de 500 m², dans les rues ou sous les plantes, n'est pas vue."},
     {"Outil": "Coupe de bois", "Testé sur": "2 coupes en Inde", "Résultat": "IoU 0,68 et 0,94", "Marge (95 %)": "Impossible avec deux cas",
      "À retenir": "Réglages choisis sur ces mêmes images : résultat optimiste."},
     {"Outil": "Orpaillage", "Testé sur": "20 photos de test, sans doublon", "Résultat": "Précision 64 %, rappel 32 %", "Marge (95 %)": "Précision 41 à 86 %, rappel 17 à 45 %",
