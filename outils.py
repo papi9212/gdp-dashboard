@@ -82,7 +82,7 @@ def largeur_metres(coins):
     return float(np.hypot((c - a) * m, (d - b) * m * np.cos(np.radians(a))))
 
 
-def segmenter(session, image, taille, pas, lot=8):
+def segmenter(session, image, taille, pas, lot=8, classe=None):
     """Découpe l'image en tuiles, prédit, puis fait la moyenne des recouvrements."""
     h, w = image.shape[:2]
     H, W = max(h, taille), max(w, taille)
@@ -103,7 +103,7 @@ def segmenter(session, image, taille, pas, lot=8):
             poids[a:a + taille, b:b + taille] += 1
         barre.progress(min(1.0, (k + lot) / len(pos)), "Segmentation en cours…")
     barre.empty()
-    return (somme / poids).argmax(-1)[:h, :w]
+    return (somme / poids).argmax(-1)[:h, :w] if classe is None else (somme[..., classe] / poids[..., 0])[:h, :w]
 
 
 def colorer(classes, couleurs):

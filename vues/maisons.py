@@ -1,13 +1,11 @@
-import numpy as np
 import streamlit as st
 from PIL import Image, ImageDraw
 from streamlit_image_coordinates import streamlit_image_coordinates
 
-from commun import (analyser, avant_apres, carte_changements, choisir, coins_du_fichier, colorer, deux_images, geotiff, legende, lire_image,
-                    nombre, png, pourcent, rapport, saisir_coins, superposer, titre)
+from commun import analyser, avant_apres, choisir, coins_du_fichier, colorer, geotiff, lire_image, nombre, png, pourcent, rapport, superposer, titre
+import nouvelles
 from fiscalite import page_impot
-from outils import fichier_csv, largeur_metres, liste_terrains
-from mesures import BRUIT
+from outils import fichier_csv, largeur_metres
 from parcelles import page_parcelles
 
 NOMS = ["Bâti", "Non bâti"]
@@ -36,13 +34,13 @@ def tracer(image, terrains, rect):
     return im
 
 
-titre("Maisons et impôt foncier", "Repérez le bâti sur une image, mesurez des terrains, puis comparez deux dates.",
+titre("Maisons et impôt foncier", "Repérez les terrains bâtis et non bâtis, puis les maisons construites ou enlevées entre deux dates.",
       "- Modèle U-Net (ResNet34), deux classes : bâti et non bâti. IoU moyen d'environ 0,75 en validation, sur peu d'images.\n"
       "- Sur l'orthophoto de drone de Yeumbeul, l'IoU des maisons est plus faible : environ 0,50. Des rues de sable y sont prises pour des maisons.\n"
       "- Sur une orthophoto de Médina Gounass jamais vue : IoU d'environ 0,69. Environ un tiers des rues y est vu bâti.\n"
       "- Sur 500 petits carrés de Yeumbeul : « Non bâti » est juste à 96 %, « Bâti » seulement à 70 % (75 % en mode drone).\n"
       f"- {LIMITES}")
-o1, o2, o4, o3 = st.tabs(["Repérer le bâti", "Comparer deux dates", "Contrôler des parcelles", "Estimer l'impôt"])
+o1, o2, o4, o3 = st.tabs(["Bâti ou non bâti", "Maisons nouvelles ou enlevées", "Contrôler des parcelles", "Estimer l'impôt"])
 
 with o1:
     f = choisir("bati1", ["Image de drone ou de satellite"], ["ouakam_2022.jpg"], ("Essayer avec Ouakam, 2022", "Ouakam, 2022"))
@@ -136,36 +134,7 @@ with o1:
                               width="stretch")
 
 with o2:
-    f = choisir("bati2", ["Image la plus ancienne", "Image la plus récente"], [], None)
-    if f:
-        type2 = st.segmented_control("Type d'image", TYPES, default=TYPES[0], key="type2", help=AIDE) or TYPES[0]
-        i1, i2 = deux_images(*f)
-        s1, s2 = (analyser("bati.onnx", i, type2 == "Drone") for i in (i1, i2))
-        p1, p2 = float((s1 == 0).mean()), float((s2 == 0).mean())
-        c = st.columns(3)
-        c[0].metric("Bâti, première date", pourcent(p1), border=True)
-        c[1].metric("Bâti, deuxième date", pourcent(p2), border=True)
-        c[2].metric("Évolution", f"{(p2 - p1) * 100:+.1f} pt".replace(".", ","), border=True)
-        r1, r2 = superposer(i1, s1, COULEURS, [0]), superposer(i2, s2, COULEURS, [0])
-        carte = carte_changements(i2, s1, s2, COULEURS)
-        if abs(p2 - p1) * 100 <= BRUIT["Maisons"]:
-            st.info(f"**Cet écart ne suffit pas pour conclure.** Le modèle peut varier de {BRUIT['Maisons']} points même quand rien ne change. "
-                    "Regardez la carte et vérifiez sur place.", icon=":material/lightbulb:")
-        vue = st.segmented_control("Vue", ["Bâti", "Images", "Changements"], default="Bâti", key="bati_vue", label_visibility="collapsed") or "Bâti"
-        if vue == "Bâti":
-            avant_apres(r1, r2, "Avant", "Après", "bati_g2")
-        elif vue == "Images":
-            avant_apres(i1, i2, "Avant", "Après", "bati_g3")
-        else:
-            st.image(carte, "Rouge = devenu bâti, beige = devenu non bâti.", width="stretch")
-        a, b = st.columns(2)
-        with a:
-            rapport("rapport_comparaison.pdf", "Évolution du bâti entre deux dates", [(r1, "Première date"), (r2, "Deuxième date"), (carte, "Rouge = devenu bâti")],
-                    [("Part bâtie, première date", pourcent(p1)), ("Part bâtie, deuxième date", pourcent(p2))], LIMITES, "bati2_pdf")
-        b.download_button("Carte des changements (PNG)", png(carte), "changements.png", "image/png", on_click="ignore", width="stretch")
-        with st.expander("Géoréférencement : situer chaque zone", icon=":material/pin_drop:"):
-            coins = saisir_coins("bati2") or coins_du_fichier(f[1])
-        liste_terrains(s1, s2, i2, coins, NOMS, "bati2")
+    nouvelles.page()
 
 with o4:
     page_parcelles(statut, LIMITES)
