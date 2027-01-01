@@ -1,4 +1,4 @@
-"""Maisons nouvelles et maisons peut-être enlevées entre deux images du même endroit.
+"""Maisons nouvelles et maisons enlevées (redevenues terrain) entre deux images du même endroit.
 
 Le modèle « Maisons » est appliqué aux deux dates. Un bâtiment de la deuxième image est gardé si le modèle ne voyait rien à la première,
 si l'endroit a vraiment changé d'aspect, et si l'image montre plus de contours qu'avant. Règles choisies sur deux quartiers, vérifiées sur deux autres."""
@@ -66,6 +66,15 @@ def _objets(pa, pb, ca, cb, res, m2, mini, seuil, rapport):
     return sortie
 
 
+def _redevenu_terrain(o, i2, p2, c1, c2, sol):
+    """Maison avant, sol nu ou herbe maintenant : plus de toit, plus de murs, une surface unie. Un toit repeint ou des murs restés debout sont écartés."""
+    m = np.zeros(p2.shape, "uint8")
+    cv2.drawContours(m, o["contour"], -1, 1, -1)
+    m = m > 0
+    avant, apres = c1[m].mean() / sol, c2[m].mean() / sol
+    return apres < 2 and avant > 2.3 and avant > 2.3 * apres and i2[m].mean(1).std() < 17 and np.percentile(p2[m], 95) < .3
+
+
 @st.cache_data(max_entries=4, show_spinner=False)
 def comparer(i1, i2, metre_pixel):
     """Liste des changements, du plus grand au plus petit. metre_pixel : taille d'un pixel au sol."""
@@ -80,7 +89,9 @@ def comparer(i1, i2, metre_pixel):
     p1, p2, c1, c2, res = _proba(i1), _proba(i2), _contours(i1), _contours(i2), _ressemblance(i1, i2)
     m2 = metre_pixel ** 2
     neuf = _objets(p1, p2, c1, c2, res, m2, MINI, .6, 1.2)
-    parti = _objets(p2, p1, c2, c1, res, m2, 60, .45, 1 / .7)
+    vide = ndimage.gaussian_filter(p2.astype("float32"), 8) < .03
+    sol = max(float(np.median(c2[vide]) if vide.sum() > 5000 else np.percentile(c2, 25)), 1e-3)
+    parti = [o for o in _objets(p2, p1, c2, c1, res, m2, 60, .6, 1.1) if _redevenu_terrain(o, i2, p2, c1, c2, sol)]
     r = sorted([o | {"type": "Nouvelle"} for o in neuf], key=lambda o: -o["m2"]) + sorted([o | {"type": "Enlevée"} for o in parti], key=lambda o: -o["m2"])
     for o in r:
         o.update(x=o["x"] / k, y=o["y"] / k, contour=[np.round(c / k).astype("int32") for c in o["contour"]])

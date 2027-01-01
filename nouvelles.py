@@ -20,7 +20,7 @@ S = st.session_state
 AGENTS = ("cadastre", "ministere", "admin")
 ROUGE, BLEU = (227, 27, 35), (30, 110, 230)
 EXEMPLE = (14.7930, -17.2830, 590, "2020-10-14", "2026-09-24")
-LIMITES = ("Une maison repérée n'est pas une infraction : elle peut avoir toutes ses autorisations. L'outil manque des chantiers sans toit, et prend parfois un tas de sable, une cour "
+LIMITES = ("Une maison repérée n'est pas une infraction : elle peut avoir toutes ses autorisations. L'outil manque des chantiers sans toit et des maisons enlevées, et prend parfois un tas de sable, une cour "
            "ou un toit repeint pour un changement. Chaque ligne doit être vérifiée sur place avant toute décision. Positions approchées.")
 VRAI, FAUX = "Vrai", "Faux"
 
@@ -193,17 +193,17 @@ def _resultat():
         return
     actifs = [o for i, o in enumerate(l) if S.nm_avis.get(i) != FAUX]
     neuves = sum(o["type"] == "Nouvelle" for o in actifs)
-    st.markdown(f"#### 🔴 {neuves} nouvelle{'s' if neuves > 1 else ''} ou terminée{'s' if neuves > 1 else ''} · 🔵 {len(actifs) - neuves} peut-être enlevée{'s' if len(actifs) - neuves > 1 else ''}")
-    st.caption(f"« Terminée » : agrandie, ou toit posé entre les deux dates. « Peut-être enlevée » est bien moins sûr : un toit devenu sombre suffit à tromper l'outil. Déjà regardées : {len(S.nm_avis)} sur {len(l)}.")
+    st.markdown(f"#### 🔴 {neuves} nouvelle{'s' if neuves > 1 else ''} ou terminée{'s' if neuves > 1 else ''} · 🔵 {len(actifs) - neuves} enlevée{'s' if len(actifs) - neuves > 1 else ''}")
+    st.caption(f"« Terminée » : agrandie, ou toit posé entre les deux dates. « Enlevée » : il y avait une maison, c'est redevenu un terrain. Déjà regardées : {len(S.nm_avis)} sur {len(l)}.")
     avant_apres(_dessiner(n["i1"], l), _numeroter(n["i2"], l), n["d1"], n["d2"], "nm_g")
 
     rang = S.nm_rang % len(l)
     o = l[rang]
     with st.container(border=True, key="gros_maison"):
-        st.write(f"**{rang + 1} sur {len(l)}. " + (f"🔴 Maison nouvelle ou terminée**, environ {nombre(o['m2'])} m²" if o["type"] == "Nouvelle" else f"🔵 Maison peut-être enlevée**, environ {nombre(o['m2'])} m²"))
+        st.write(f"**{rang + 1} sur {len(l)}. " + (f"🔴 Maison nouvelle ou terminée**, environ {nombre(o['m2'])} m²" if o["type"] == "Nouvelle" else f"🔵 Maison enlevée, redevenue terrain**, environ {nombre(o['m2'])} m²"))
         u, v = _pres(n["i1"], o, 50, n["mpx"]), _pres(n["i2"], o, 50, n["mpx"])
         st.image(np.hstack([u, np.full((560, 12, 3), 255, "uint8"), v]), f"À gauche : {n['d1']}. À droite : {n['d2']}.", width="stretch")
-        st.write("**Est-ce un vrai changement ?**")
+        st.write("**" + ("Est-ce une vraie construction ?" if o["type"] == "Nouvelle" else "La maison a-t-elle vraiment disparu ?") + "**")
         for texte, avis, genre in (("✅ Oui", VRAI, "primary"), ("❌ Non", FAUX, "secondary")):
             if st.button(texte, type=genre, width="stretch", key=f"nm_{avis}"):
                 S.nm_avis[rang] = avis
@@ -227,7 +227,7 @@ def _resultat():
         if S.nm_avis.get(i) == FAUX:
             continue
         lat, lon = position(n["coins"], o["x"], o["y"], *n["i2"].shape[1::-1]) if n["coins"] else (None, None)
-        x = {"N°": i + 1, "Changement": "Nouvelle ou terminée" if o["type"] == "Nouvelle" else "Peut-être enlevée", "Surface (m²)": round(o["m2"]), "Vérifiée à l'écran": "Oui" if S.nm_avis.get(i) else "Non"}
+        x = {"N°": i + 1, "Changement": "Nouvelle ou terminée" if o["type"] == "Nouvelle" else "Enlevée, redevenue terrain", "Surface (m²)": round(o["m2"]), "Vérifiée à l'écran": "Oui" if S.nm_avis.get(i) else "Non"}
         if any("parcelle" in q for q in l):
             x |= {"Parcelle": o.get("parcelle", ""), "Déclaré": o.get("declare", "")}
         if n["coins"]:
@@ -246,7 +246,7 @@ def _resultat():
         b.download_button("Carte pour QGIS", json.dumps({"type": "FeatureCollection", "features": formes}, ensure_ascii=False), "maisons_a_visiter.geojson", "application/geo+json", on_click="ignore", width="stretch")
     with c:
         rapport("maisons_nouvelles.pdf", "Maisons nouvelles ou enlevées" + (f", {n['lieu']}" if n["lieu"] else ""), [(_dessiner(n["i1"], l), n["d1"]), (_numeroter(n["i2"], l), n["d2"])],
-                [("Maisons nouvelles ou terminées", neuves), ("Maisons peut-être enlevées", len(actifs) - neuves), ("Changements regardés à l'écran", f"{len(S.nm_avis)} sur {len(l)}"),
+                [("Maisons nouvelles ou terminées", neuves), ("Maisons enlevées, redevenues terrain", len(actifs) - neuves), ("Changements regardés à l'écran", f"{len(S.nm_avis)} sur {len(l)}"),
                  ("Changements refusés par la personne", sum(v == FAUX for v in S.nm_avis.values()))] + ([("Sur une parcelle déclarée non bâtie", a_voir)] if a_voir else []), LIMITES, "nm_pdf")
     st.caption("**" + LIMITES.split(" :")[0] + "** :" + LIMITES.split(" :", 1)[1])
     with st.expander("Part bâtie et source", icon=":material/info:"):
