@@ -21,7 +21,10 @@ CATALOGUE = {"plan_vol": ("Plan de vol automatique", ":material/flight_takeoff:"
                              "Envoie l'image vers les outils Maisons, Inondations et Orpaillage.")),
              "surveillance": ("Surveillance par satellite", ":material/satellite_alt:", "Regarde une zone à votre place et vous alerte quand quelque chose change.",
                               ("Compare les images récentes avec la même saison un an plus tôt.", "Repère le terrain mis à nu, la végétation disparue, les zones brûlées et l'eau nouvelle.",
-                               "Garde vos zones et les revérifie quand vous ouvrez la page.", "Crée un dossier ou un plan de vol à partir d'une alerte."))}
+                               "Garde vos zones et les revérifie quand vous ouvrez la page.", "Crée un dossier ou un plan de vol à partir d'une alerte.")),
+             "crues_radar": ("Crues par radar", ":material/radar:", "Voit l'eau à travers les nuages et dit quand elle arrive et quand elle se retire.",
+                             ("Un passage tous les 12 jours environ, même en pleine saison des pluies.", "Donne le jour du maximum et la surface inondée.",
+                              "Montre combien de temps chaque endroit est resté sous l'eau.", "Marche près des fleuves et des champs, pas dans un quartier dense."))}
 _meta = sa.MetaData()
 DEM = sa.Table("demandes_extension", _meta, sa.Column("id", sa.Integer, primary_key=True, autoincrement=True), sa.Column("extension", sa.String(40), nullable=False),
                sa.Column("agent", sa.String(40)), sa.Column("nom", sa.String(80), nullable=False), sa.Column("organisme", sa.String(80)), sa.Column("contact", sa.String(120)),
