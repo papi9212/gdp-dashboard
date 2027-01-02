@@ -84,7 +84,7 @@ else:
         st.write("**Analyser cette photo**")
         for c, (p, t, i) in zip(st.columns(len(outils)), outils):
             if c.button(t, icon=i, type="primary", width="stretch", key="pl_" + p):
-                orthophoto_calcul.donner(p, orthophoto_calcul.geotiff(im, coins))
+                orthophoto_calcul.donner(p, orthophoto_calcul.geotiff(im, coins), satellite=True)
                 st.switch_page(S.pages[p])
     with st.expander("Coordonnées des quatre coins", icon=":material/crop_free:"):
         st.dataframe([{"Coin": t, "Latitude": round(p[0], 6), "Longitude": round(p[1], 6), "UTM": coordonnees.utm(*p)} for t, p in zip(("Haut gauche", "Haut droit", "Bas gauche", "Bas droit"), coins)], hide_index=True)

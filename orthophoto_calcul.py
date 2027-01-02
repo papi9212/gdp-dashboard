@@ -120,14 +120,14 @@ def recue(outil):
     if not o or o[0] != outil:
         return None
     a, b = st.columns([4, 1], vertical_alignment="center")
-    a.caption("Image utilisée : votre orthophoto.")
+    a.caption("Image utilisée : la photo satellite du lieu choisi." if o[3] else "Image utilisée : votre orthophoto.")
     if b.button("Retirer", key="ortho_retirer", width="stretch"):
         st.session_state.pop("ortho_prete")
         st.rerun()
     f = io.BytesIO(o[1])
-    f.name, f.file_id = "orthophoto.tif", o[2]
+    f.name, f.file_id = "photo_satellite.tif" if o[3] else "orthophoto.tif", o[2]
     return f
 
 
-def donner(outil, octets):
-    st.session_state.ortho_prete = (outil, octets, f"ortho{time.time()}")
+def donner(outil, octets, satellite=False):
+    st.session_state.ortho_prete = (outil, octets, f"ortho{time.time()}", satellite)

@@ -49,6 +49,8 @@ with o1:
             st.session_state.update(bati_vu=f[0].file_id, terrains=[], rect=None, clic_vu=None)
             if f[0].name == "orthophoto.tif":  # vient de l'extension Orthophoto : photos de drone
                 st.session_state.type1 = "Drone"
+            elif f[0].name == "photo_satellite.tif":
+                st.session_state.type1 = "Satellite"
         S = st.session_state
         type_image = st.segmented_control("Type d'image", TYPES, default=None if "type1" in S else TYPES[0], key="type1", help=AIDE) or TYPES[0]
         image, coins = lire_image(f[0]), coins_du_fichier(f[0])
