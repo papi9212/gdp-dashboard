@@ -74,7 +74,21 @@ def chercher(lat, lon, metres, avant=None, tuile=None):
             mieux, image = claires[k], images[k]
         else:
             image = lire(mieux)
-    return {"image": image, "date": mieux[2], "nuages": mieux[0], "tuile": mieux[3], "sautees": len({d for d in dates if d > mieux[2].date()})}
+    return {"image": image, "date": mieux[2], "nuages": mieux[0], "tuile": mieux[3], "url": mieux[1], "sautees": len({d for d in dates if d > mieux[2].date()})}
+
+
+@st.cache_data(ttl=6 * 3600, max_entries=10, show_spinner=False)
+def geotiff(url, lat, lon, metres):
+    """Image Sentinel-2 (10 m par pixel) dans sa projection d'origine, UTM, prête pour QGIS."""
+    with rasterio.Env(**ENV), rasterio.open(url) as d:
+        (x,), (y,) = transform("EPSG:4326", d.crs, [lon], [lat])
+        n, (l, c) = round(metres / d.res[0]), d.index(x, y)
+        w = Window(c - n // 2, l - n // 2, n, n)
+        im = d.read((1, 2, 3), window=w, boundless=True, fill_value=0)
+        with rasterio.MemoryFile() as m:
+            with m.open(driver="GTiff", height=n, width=n, count=3, dtype=im.dtype, crs=d.crs, transform=d.window_transform(w), compress="deflate", photometric="RGB") as t:
+                t.write(im)
+            return m.read()
 
 
 def _dessiner(image, metres):

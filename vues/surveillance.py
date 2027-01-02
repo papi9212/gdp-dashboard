@@ -19,7 +19,6 @@ import services
 import veille
 import veille_base as vb
 from commun import avant_apres, jpeg, nombre, titre
-from detection import chercher_lieu
 from territoire import region, vue_depart
 
 S = st.session_state
@@ -58,18 +57,8 @@ def verifier(z):
 
 
 def choisir_zone(bouton):
-    with st.form("vs_lieu", border=False):
-        a, b = st.columns([3, 1], vertical_alignment="bottom")
-        lieu = a.text_input("Écrivez une ville ou un village", placeholder="Kédougou")
-        if b.form_submit_button("Chercher", width="stretch") and lieu.strip():
-            try:
-                t = chercher_lieu(lieu.strip())
-            except requests.RequestException:
-                t = None
-            if t:
-                S.vs_vue, S.vs_tour, S.vs_nom = {**S.vs_vue, "lat": t[0], "lon": t[1], "zoom": 13}, S.vs_tour + 1, (lieu.strip(), t[0], t[1])
-            else:
-                st.warning("Lieu introuvable. Glissez la carte jusqu'à l'endroit.")
+    if t := choix_zone.rechercher("vs", 13):
+        S.vs_vue, S.vs_tour, S.vs_nom = t["vue"], S.vs_tour + 1, (t["nom"], t["lat"], t["lon"])
     r = choix_zone.choisir(S.vs_vue, S.vs_tour, f"vs_zone{S.get('vs_visite', 0)}", {"mini": 1, "maxi": 7}, bouton)
     if r and r["t"] != S.get("vs_t"):
         S.vs_t, S.vs_vue = r["t"], r["vue"]

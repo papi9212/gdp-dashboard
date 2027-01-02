@@ -11,7 +11,6 @@ import archives
 import choix_zone
 import maisons_dates
 from commun import avant_apres, choisir, coins_du_fichier, deux_images, nombre, rapport
-from detection import chercher_lieu
 from outils import fichier_csv, largeur_metres, position
 from parcelles import _declare, _lire, _polygones
 from territoire import vue_depart
@@ -51,20 +50,9 @@ def _quartier():
     S.setdefault("nm_vue", vue_depart(None))
     S.setdefault("nm_tour", 0)
     if not S.get("nm_zone"):
-        st.write("**Quel quartier ?** Cherchez une ville, puis mettez les maisons dans le cadre rouge.")
-        with st.form("nm_lieu", border=False):
-            a, b = st.columns([3, 1], vertical_alignment="bottom")
-            lieu = a.text_input("Ville, village ou quartier", placeholder="Tivaouane Peulh")
-            if b.form_submit_button("Chercher", width="stretch") and lieu.strip():
-                try:
-                    t = chercher_lieu(lieu.strip())
-                except requests.RequestException:
-                    st.warning("La recherche ne répond pas. Glissez la carte jusqu'à l'endroit.")
-                else:
-                    if t:
-                        S.nm_vue, S.nm_tour, S.nm_nom = {"lat": t[0], "lon": t[1], "zoom": 16.5}, S.nm_tour + 1, lieu.strip()
-                    else:
-                        st.warning("Lieu introuvable. Glissez la carte jusqu'à l'endroit.")
+        st.write("**Quel quartier ?** Cherchez une ville ou tapez des coordonnées, puis mettez les maisons dans le cadre rouge.")
+        if t := choix_zone.rechercher("nm", 16.5, "Tivaouane Peulh"):
+            S.nm_vue, S.nm_tour, S.nm_nom = t["vue"], S.nm_tour + 1, t["nom"]
         r = choix_zone.choisir(S.nm_vue, S.nm_tour, f"nm_zone{S.get('nm_visite', 0)}", {"mini": .25, "maxi": .75, "zoom": 16.5}, "✓ Comparer ce quartier")
         if r and r["t"] != S.get("nm_t"):
             z = np.array(r["zone"], float)

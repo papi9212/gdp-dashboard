@@ -14,7 +14,6 @@ import extensions
 import satellite
 import vol
 from commun import rapport, titre
-from detection import chercher_lieu
 from territoire import region, vue_depart
 
 S = st.session_state
@@ -124,19 +123,8 @@ if S.get("pv_etape_vue", 1) != S.pv_etape:
 # ---------- 1. Où ? ----------
 if S.pv_etape == 1:
     st.subheader("Où voulez-vous voler ?", anchor=False)
-    with st.form("pv_lieu", border=False):
-        a, b = st.columns([3, 1], vertical_alignment="bottom")
-        lieu = a.text_input("Écrivez une ville ou un village", placeholder="Kédougou")
-        if b.form_submit_button("Chercher", width="stretch") and lieu.strip():
-            try:
-                t = chercher_lieu(lieu.strip())
-            except requests.RequestException:
-                st.warning("La recherche ne répond pas. Glissez la carte jusqu'à l'endroit.")
-            else:
-                if t:
-                    S.pv_vue, S.pv_tour = {**S.pv_vue, "lat": t[0], "lon": t[1], "zoom": 16}, S.pv_tour + 1
-                else:
-                    st.warning("Lieu introuvable. Essayez une ville plus grande, puis glissez la carte.")
+    if t := choix_zone.rechercher("pv", 16):
+        S.pv_vue, S.pv_tour = {**S.pv_vue, "point": None, **t["vue"]}, S.pv_tour + 1
     r = choix_zone.choisir(S.pv_vue, S.pv_tour, f"pv_zone{S.get('pv_visite', 0)}")
     if r and r["t"] != S.get("pv_zone_t"):
         z = [(float(la), float(lo)) for la, lo in r["zone"]][:20]

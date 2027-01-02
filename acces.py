@@ -18,16 +18,16 @@ ESPACES = {"citoyen": ("Espace citoyen", "#00703C", ":material/groups:"), "briga
            "connexion": ("Accès réservé", "#4A5568", ":material/lock:"), "recherche": ("Outils de la thèse", "#0E6B62", ":material/science:")}
 _ANALYSE = ["suivi", "maisons", "mer", "inondations", "orpaillage_vue", "bois"]
 MENUS = {"citoyen": {"": ["signaler", "mon_signalement", "transparence"]},
-         **{k: {"Mon travail": ["agent", "lieux"] if s[3] else ["agent"], "Analyser une image": s[2], "Mon compte": ["mot_de_passe"]} for k, s in services.SERVICES.items()},
-         "ministere": {"Mon travail": ["agent", "lieux"], "Analyser une image": _ANALYSE, "Comprendre": ["fiabilite"], "Mon compte": ["mot_de_passe"]},
-         "admin": {"Accès": ["comptes", "demandes", "activite"], "Dossiers": ["agent", "lieux"]},
+         **{k: {"Mon travail": ["agent", "lieux"] if s[3] else ["agent"], "Analyser une image": ["photo_lieu", *s[2]], "Mon compte": ["mot_de_passe"]} for k, s in services.SERVICES.items()},
+         "ministere": {"Mon travail": ["agent", "lieux"], "Analyser une image": ["photo_lieu", *_ANALYSE], "Comprendre": ["fiabilite"], "Mon compte": ["mot_de_passe"]},
+         "admin": {"Accès": ["comptes", "demandes", "activite"], "Dossiers": ["agent", "lieux"], "Analyser une image": ["photo_lieu", *_ANALYSE]},
          "connexion": {},
          "recherche": {"": ["recherche"], "Analyser une image": _ANALYSE, "Comprendre": ["fiabilite", "sol"]}}
 BARRE = {"citoyen": ["signaler", "mon_signalement", "transparence"], "ministere": ["agent", "lieux", "suivi", "mot_de_passe"], "admin": ["comptes", "agent", "lieux", "activite"],
          "recherche": ["recherche", "maisons", "mer", "suivi"], **{k: ["agent", s[2][-1] if k != "cadastre" else "maisons", "extensions_vue", "mot_de_passe"] for k, s in services.SERVICES.items()}}
 COURTS = {"signaler": "Signaler", "mon_signalement": "Suivre", "transparence": "Droits", "agent": "Sites", "lieux": "Lieux", "suivi": "Suivi", "mot_de_passe": "Compte", "comptes": "Comptes",
           "activite": "Activité", "recherche": "Outils", "maisons": "Maisons", "mer": "Mer", "orpaillage_vue": "Orpaillage", "bois": "Forêt", "extensions_vue": "Extensions"}
-PAGES_AGENT = ("agent", "lieux", "comptes", "activite", "mot_de_passe", "demandes")
+PAGES_AGENT = ("agent", "lieux", "comptes", "activite", "mot_de_passe", "demandes", "photo_lieu")
 
 
 def espace(page):

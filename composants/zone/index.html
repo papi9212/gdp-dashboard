@@ -24,7 +24,7 @@ button:focus-visible{outline:3px solid #F2A541;outline-offset:-3px}button:disabl
 const $=i=>document.getElementById(i),dire=(type,x={})=>parent.postMessage({isStreamlitMessage:true,type:"streamlit:"+type,...x},"*");
 const taille=()=>dire("setFrameHeight",{height:document.body.scrollHeight+4});
 const ESRI="https://services.arcgisonline.com/ArcGIS/rest/services/";
-let carte,photo,tour=null,forme="carre",angle=0,coins=[],mode="cadre",marques=[],trait=null,prec=0;
+let point=null,carte,photo,tour=null,forme="carre",angle=0,coins=[],mode="cadre",marques=[],trait=null,prec=0;
 const R=6371008,rad=x=>x*Math.PI/180;
 function cadre(){ // les quatre coins du cadre, en pixels
   const s=carte.getSize(),l=Math.min(s.x,s.y)*.36,a=forme==="carre"?l:Math.min(s.x,s.y)*.42,b=forme==="carre"?l:l*.42,t=rad(angle),c=s.divideBy(2);
@@ -49,7 +49,7 @@ function peindre(){
   loin=mode==="cadre"&&!ok&&x==="Zone trop grande";if(loin){ok=true;x="Placez l'endroit dans le cadre"}$("ok").textContent=loin?"🔍 Approcher ici":libelle;
   t.textContent=x;t.className=ok||mode==="coins"&&z.length<3?"":"non";$("ok").disabled=!ok;
   $("carre").className=forme==="carre"?"actif":"";$("bande").className=forme==="bande"?"actif":""}
-let q=null;let lim=null,loin=false,libelle="✓ Voler ici";
+let repere=null,q=null;let lim=null,loin=false,libelle="✓ Voler ici";
 async function nettete(){ // jusqu'à quel zoom la photo satellite existe ici
   if(carte.getZoom()<15)return;const c=carte.getCenter(),k=c.lat.toFixed(2)+c.lng.toFixed(2);if(k===q)return;q=k;
   try{const u=ESRI+`World_Imagery/MapServer/4/query?geometry=${c.lng.toFixed(3)},${c.lat.toFixed(3)}&geometryType=esriGeometryPoint&inSR=4326&outFields=MaxMapLevel&returnGeometry=false&f=json`;
@@ -66,14 +66,14 @@ $("gps").onclick=()=>{const b=$("gps"),n="📍 Aller où je suis";if(!navigator.
 $("plus").onclick=$("petite").onclick=()=>carte.zoomIn(carte.getZoom()<13?1.5:.5);$("moins").onclick=$("grande").onclick=()=>carte.zoomOut(.5);
 $("carre").onclick=()=>{forme="carre";peindre()};$("bande").onclick=()=>{forme="bande";peindre()};$("tourne").onclick=()=>{angle=(angle+15)%180;peindre()};
 $("annule").onclick=()=>{coins.pop();marquer()};$("efface").onclick=()=>{coins=[];marquer()};$("mode").onclick=()=>changer(mode==="cadre"?"coins":"cadre");
-$("ok").onclick=()=>{const c=carte.getCenter();if(loin)return carte.setView(c,lim?lim.zoom||13:17);$("ok").disabled=true;dire("setComponentValue",{dataType:"json",value:{t:Date.now(),zone:zone().map(p=>[p.lat,p.lng]),vue:{lat:c.lat,lon:c.lng,zoom:carte.getZoom(),forme,angle,mode,coins:coins.map(p=>[p.lat,p.lng])}}})};
+$("ok").onclick=()=>{const c=carte.getCenter();if(loin)return carte.setView(c,lim?lim.zoom||13:17);$("ok").disabled=true;dire("setComponentValue",{dataType:"json",value:{t:Date.now(),zone:zone().map(p=>[p.lat,p.lng]),vue:{lat:c.lat,lon:c.lng,zoom:carte.getZoom(),point,forme,angle,mode,coins:coins.map(p=>[p.lat,p.lng])}}})};
 addEventListener("message",e=>{if(e.data.type!=="streamlit:render")return;const a=e.data.args,v=a.vue||{};
   if(!carte){carte=L.map("c",{zoomControl:false,zoomSnap:.5,zoomDelta:.5,maxZoom:20,minZoom:5,wheelPxPerZoomLevel:120});carte.attributionControl.setPrefix(false);
     photo=L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:20,maxNativeZoom:17,attribution:"Esri, Vantor, Earthstar Geographics"}).addTo(carte);
     for(const n of["World_Transportation","World_Boundaries_and_Places"])L.tileLayer(ESRI+"Reference/"+n+"/MapServer/tile/{z}/{y}/{x}",{maxZoom:20,maxNativeZoom:17}).addTo(carte);
     carte.on("move zoom resize",peindre);carte.on("moveend",nettete);carte.on("click",x=>{if(mode==="coins"&&coins.length<20){coins.push(x.latlng);marquer()}});
     lim=a.limites||null;if(a.bouton)libelle=a.bouton;if(lim)$("formes").style.display=$("mode").style.display="none";forme=v.forme||"carre";angle=v.angle||0;coins=(v.coins||[]).map(p=>L.latLng(p))}
-  if(tour!==a.tour){tour=a.tour;carte.setView([v.lat,v.lon],v.zoom);if(a.neuf)coins=[];changer(v.mode||mode);nettete()}
+  if(tour!==a.tour){tour=a.tour;if(repere)repere.remove(),repere=null;if(v.point)repere=L.circleMarker(v.point,{radius:9,color:"#000",weight:2,fillColor:"#FFEB3B",fillOpacity:1,interactive:false}).addTo(carte);point=v.point||null;carte.setView([v.lat,v.lon],v.zoom);if(a.neuf)coins=[];changer(v.mode||mode);nettete()}
   $("ok").disabled=false;peindre();taille()});
 addEventListener("resize",()=>{carte&&carte.invalidateSize();taille()});dire("componentReady",{apiVersion:1});taille();
 </script></body></html>

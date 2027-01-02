@@ -1,5 +1,6 @@
 """Détection d'indices d'orpaillage, recherche de lieu et position GPS d'une photo."""
 import numpy as np
+import coordonnees
 import requests
 import streamlit as st
 from PIL import Image, ImageDraw
@@ -12,6 +13,9 @@ TAILLE = 640
 
 @st.cache_data(ttl=86400, show_spinner="Recherche du lieu…")
 def chercher_lieu(nom):
+    if coordonnees.est_coordonnees(nom):
+        c = coordonnees.lire(nom)
+        return (*c, f"{c[0]:.5f}, {c[1]:.5f}") if c else None
     # Villes et villages d'abord : sinon « Kédougou » donne le centre de la région
     for filtre in ({"featureType": "city"}, {}):
         r = requests.get("https://nominatim.openstreetmap.org/search", timeout=10,

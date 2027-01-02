@@ -13,7 +13,6 @@ import choix_zone
 import crues
 import maisons_dates
 from commun import analyser, avant_apres, choisir, coins_du_fichier, deux_images, legende, nombre, rapport
-from detection import chercher_lieu
 from outils import fichier_csv, largeur_metres, position
 from territoire import vue_depart
 
@@ -68,20 +67,9 @@ def _quartier():
     S.setdefault("ed_vue", vue_depart(None))
     S.setdefault("ed_tour", 0)
     if not S.get("ed_zone"):
-        st.write("**Quel endroit ?** Cherchez une ville, puis mettez le quartier dans le cadre rouge.")
-        with st.form("ed_lieu", border=False):
-            a, b = st.columns([3, 1], vertical_alignment="bottom")
-            lieu = a.text_input("Ville, village ou quartier", placeholder="Keur Massar")
-            if b.form_submit_button("Chercher", width="stretch") and lieu.strip():
-                try:
-                    t = chercher_lieu(lieu.strip())
-                except requests.RequestException:
-                    st.warning("La recherche ne répond pas. Glissez la carte jusqu'à l'endroit.")
-                else:
-                    if t:
-                        S.ed_vue, S.ed_tour, S.ed_nom = {"lat": t[0], "lon": t[1], "zoom": 15.5}, S.ed_tour + 1, lieu.strip()
-                    else:
-                        st.warning("Lieu introuvable. Glissez la carte jusqu'à l'endroit.")
+        st.write("**Quel endroit ?** Cherchez une ville ou tapez des coordonnées, puis mettez le quartier dans le cadre rouge.")
+        if t := choix_zone.rechercher("ed", 15.5, "Keur Massar"):
+            S.ed_vue, S.ed_tour, S.ed_nom = t["vue"], S.ed_tour + 1, t["nom"]
         r = choix_zone.choisir(S.ed_vue, S.ed_tour, f"ed_zone{S.get('ed_visite', 0)}", {"mini": .5, "maxi": 1.3, "zoom": 15.5}, "✓ Regarder ici")
         if r and r["t"] != S.get("ed_t"):
             z = np.array(r["zone"], float)
